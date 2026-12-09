@@ -1,0 +1,11 @@
+# Helm: packaged dependencies (helm dependency update)
+charts/*/charts/
+argocd/*/charts/
+
+# Your provider keys for a local cluster (scripts/local-secrets.sh)
+local-secrets/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/

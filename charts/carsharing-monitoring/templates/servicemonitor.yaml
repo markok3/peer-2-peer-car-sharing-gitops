@@ -1,0 +1,24 @@
+{{/* Prometheus scrapes every Spring Boot deployable's /actuator/prometheus. The job label is the Service's name. */}}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: carsharing-spring
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.appNamespace }}
+  selector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values:
+          {{- toYaml .Values.springServices | nindent 10 }}
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: {{ .Values.scrapeInterval }}
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_service_name]
+          targetLabel: service

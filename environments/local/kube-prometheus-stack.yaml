@@ -1,0 +1,115 @@
+# kube-prometheus-stack on the local k3s cluster (step 12 v4, backend docs/architecture/
+# migration-step-12-kubernetes-v4-argocd-and-monitoring.md): Prometheus, Grafana, the operator, kube-state-metrics and
+# node-exporter, small. Installed by scripts/install-monitoring.sh, then kept by Argo CD (application
+# kube-prometheus-stack in argocd/apps). Our ServiceMonitors, the Kafka exporter and the dashboards are the chart
+# charts/carsharing-monitoring.
+
+# No Alertmanager locally: nothing would receive its alerts (and ~100 MB less)
+alertmanager:
+  enabled: false
+
+defaultRules:
+  rules:
+    alertmanager: false
+    etcd: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    windows: false
+
+# k3s runs the API server, scheduler, controller manager and kube-proxy in one process, without their own metrics
+# endpoints: scraping them would only show targets as down. The API server and the kubelet (with cAdvisor: container
+# memory and CPU, what `kubectl top` would show) stay.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+prometheusOperator:
+  # No admission webhooks (and their certificate jobs) on a one-person cluster
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests: { cpu: 20m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  # k3s in Docker: the node's / is not a shared mount, so the host root filesystem can't be mounted (the container
+  # would not start). Disk metrics of the node are left out; memory, CPU and network stay.
+  hostRootFsMount:
+    enabled: false
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }
+
+prometheus:
+  prometheusSpec:
+    # Every ServiceMonitor, PodMonitor and rule in the cluster, not only this release's (ours are in
+    # charts/carsharing-monitoring)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    retention: 3d
+    retentionSize: 1500MB
+    resources:
+      requests: { cpu: 100m, memory: 300Mi }
+      limits: { memory: 900Mi }
+    # k3s's local-path storage: the data survives a pod restart (not a new cluster)
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 2Gi
+
+grafana:
+  # The admin password is generated on the first install into this Secret (scripts/install-monitoring.sh), never in Git
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Same Ingress controller as the app; *.localhost reaches this machine in Chrome, Edge and Firefox
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hosts:
+      - grafana.localhost
+    path: /
+  grafana.ini:
+    server:
+      root_url: http://grafana.localhost:8070
+    analytics:
+      check_for_updates: false
+      reporting_enabled: false
+    users:
+      default_theme: dark
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 300Mi }
+  sidecar:
+    # Python: 96 Mi was OOM-killed at start
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 192Mi }
+    dashboards:
+      # ConfigMaps with the label grafana_dashboard: "1"; ours say their folder in the annotation grafana_folder
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true

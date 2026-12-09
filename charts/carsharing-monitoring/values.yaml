@@ -1,0 +1,29 @@
+# What carsharing-monitoring watches (step 12 v4). The app runs in appNamespace; this chart goes into monitoring.
+appNamespace: carsharing
+
+# The Spring Boot deployables (Service label "app"): each answers /actuator/prometheus on its port "http"
+springServices:
+  - gateway
+  - trips
+  - media
+  - notifications
+  - community
+  - support
+  - catalog
+  - accounts
+scrapeInterval: 30s
+
+# Consumer lag per group, topic and partition (kafka_consumergroup_lag), which the services' own metrics don't have
+kafkaExporter:
+  enabled: true
+  image: docker.io/danielqsj/kafka-exporter:v1.9.0
+  # the platform chart's Kafka (one KRaft node)
+  bootstrapServers: kafka.carsharing.svc.cluster.local:9092
+  kafkaVersion: "3.9.0"         # the protocol version to speak; Kafka 4 dropped the old ones the default asks for
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { memory: 64Mi }
+
+# ConfigMaps from dashboards/*.json, which Grafana's sidecar loads (label grafana_dashboard: "1") into this folder
+dashboards:
+  folder: Carsharing

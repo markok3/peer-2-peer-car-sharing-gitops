@@ -1,0 +1,23 @@
+# The root Application (app of apps, step 12 v4): Argo CD deploys argocd/apps from GitHub, which makes one
+# Application per release. Applied once by scripts/install-argocd.sh; it syncs itself (it only holds Applications),
+# the Applications it makes follow argocd/apps/values.yaml (autoSync).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: carsharing-apps
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/markok3/peer-2-peer-car-sharing-gitops.git
+    targetRevision: main
+    path: argocd/apps
+    helm:
+      releaseName: carsharing-apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

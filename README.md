@@ -1,25 +1,41 @@
-# Kubernetes (Helm)
+# peer-2-peer-car-sharing-gitops
 
-Written in migration step 2 (D12, like the course's section 17 charts) for the monolith and the gateway, and completed
-in step 12 (`docs/architecture/migration-step-12-kubernetes-v1.md`): one chart per deployable, checked from scratch on
-a local k3s cluster in Docker. Since `migration-step-12-kubernetes-v2-frontend-one-address.md` the web app runs in the
-cluster too, and the whole app is on one address; since `migration-step-12-kubernetes-v3-staff-console.md` the staff
-console as well, on its own address. Docker Compose (`deploy/compose`) stays the everyday way to develop.
+The Kubernetes setup of the car sharing app, as a GitOps repository: every Helm chart (the backend's deployables, the
+web app, the staff console, the platform and the monitoring), the values of each environment and the Argo CD
+Applications that deploy them. Argo CD deploys `main` from GitHub. The code lives in three other repositories, which
+only build images: `peer-2-peer-car-sharing` (backend, Jib), `peer-2-peer-car-sharing-frontend` and
+`peer-2-peer-car-sharing-staff` (Dockerfiles), all checked out next to this one.
+
+History: the charts were written in the backend's `deploy/k8s` (migration step 2, then step 12: v1 charts, v2 the web
+app on one address, v3 the staff console) and split out with their history in step 12 v5. The design documents stay
+in the backend's `docs/architecture/` (`migration-step-12-kubernetes-v1.md` ... `-v4-argocd-and-monitoring.md`,
+`-v5-gitops-repository.md`). Docker Compose (backend `deploy/compose`) stays the everyday way to develop.
 
 ```
-carsharing-common/     library chart: Deployment (probes, envFrom the shared ConfigMap/Secret and the deployable's
-                       own Secret), Service, Secret, labels
-carsharing-platform/   shared ConfigMap + Secret, Ingress, and for a local cluster Postgres (one database and user per
-                       service), Kafka (KRaft), Keycloak (renters, hosts, staff and services realms; the login theme),
-                       S3Mock (on a volume), smtp4dev, Grafana LGTM (off)
-gateway/               a route per service (no catch-all)
-frontend/              the web app (image carsharing/frontend, built from the frontend repo's Dockerfile)
-staff/                 the staff console (image carsharing/staff, built from the staff repo's Dockerfile), its own Ingress
-trips/                 Booking, Payments, Inspections, Damage claims, Balances (8081; the monolith until step 11)
-media/ notifications/ community/ support/ catalog/ accounts/      one chart per service (8082 ... 8089)
-values-local.yaml      the environment's global values, passed to every chart
-local-cluster.sh       installs everything into the current kubectl context (POSIX sh: also runs inside a k3s node)
-local-secrets.sh       your provider keys from .env.local into local-secrets/<chart>.yaml (ignored by Git)
+charts/
+  carsharing-common/      library chart: Deployment (probes, envFrom the shared ConfigMap/Secret, the deployable's own
+                          Secret and the optional <name>-local Secret), Service, Secret, labels
+  carsharing-platform/    shared ConfigMap + Secret, Ingress, and for a local cluster Postgres (one database and user per
+                          service), Kafka (KRaft), Keycloak (renters, hosts, staff and services realms; the login theme),
+                          Redis, S3Mock (on a volume), smtp4dev, Grafana LGTM (off)
+  gateway/                a route per service (no catch-all)
+  frontend/               the web app (image carsharing/frontend, built from the frontend repo's Dockerfile)
+  staff/                  the staff console (image carsharing/staff, from the staff repo's Dockerfile), its own Ingress
+  trips/                  Booking, Payments, Inspections, Damage claims, Balances (8081; the monolith until step 11)
+  media/ notifications/ community/ support/ catalog/ accounts/      one chart per service (8082 ... 8089)
+  carsharing-monitoring/  ServiceMonitors for the Spring deployables, the Kafka exporter, the Grafana dashboards
+environments/local/
+  values.yaml             the environment's global values, passed to every carsharing chart
+  kube-prometheus-stack.yaml   Prometheus and Grafana (upstream chart), small
+  argocd.yaml             Argo CD (upstream chart), small
+argocd/
+  root-app.yaml           the root Application (app of apps)
+  apps/                   one Application per release (values.yaml: repository, branch, autoSync)
+scripts/
+  local-cluster.sh        installs the app into the current kubectl context (POSIX sh: also runs inside a k3s node)
+  local-secrets.sh        your provider keys from the backend's .env.local (local-secrets/, --apply: Secrets)
+  install-monitoring.sh   kube-prometheus-stack and carsharing-monitoring
+  install-argocd.sh       Argo CD and the root Application
 ```
 
 ## One address
@@ -34,7 +50,7 @@ The Ingress is the only way in, and everything is on one origin, so the browser 
 | `/<bucket>/**` | S3Mock, locally (its own Ingress, which drops the web app's cookies) |
 | everything else | the web app |
 
-That address is **one value, `global.appPublicUrl`** (`values-local.yaml`: `http://localhost:8070`). Everything
+That address is **one value, `global.appPublicUrl`** (`environments/local/values.yaml`: `http://localhost:8070`). Everything
 follows it: Keycloak's public URL and the tokens' issuer (`<appPublicUrl>/auth`), the login theme's links, the web
 app's `AUTH_URL`, CORS and the image URLs (`global.s3PublicUrl` overrides those, for a CDN). The realm files use the
 same value through `${CARSHARING_APP_URL:http://localhost:3000}` (redirect URIs, web origins, logout), which Compose
@@ -42,7 +58,7 @@ sets for its Keycloak too; Keycloak reads them on its first import only.
 
 ## The staff console's address
 
-The staff console is the one exception: **its own host, `global.staffPublicUrl`** (`values-local.yaml`:
+The staff console is the one exception: **its own host, `global.staffPublicUrl`** (`environments/local/values.yaml`:
 `http://staff.localhost:8070`), on the same Ingress controller with its own Ingress (chart `staff`). Its own host keeps
 its login cookies apart from the web app's and, in production (`staff.example.com`), lets the IP allow-list or VPN sit
 on that Ingress alone. Everything on that host goes to the console, which calls the gateway and Keycloak by Service
@@ -51,26 +67,37 @@ value sets the staff realm's redirect (`${CARSHARING_STAFF_APP_URL:http://localh
 staff links in Notifications' emails (`STAFF_APP_URL`). `*.localhost` reaches this machine in Chrome, Edge and Firefox
 without a hosts entry; Safari needs `127.0.0.1 staff.localhost` in `/etc/hosts`. A Keycloak that imported the staff
 realm before gets the redirect with
-`KEYCLOAK_EXEC="kubectl -n carsharing exec deploy/keycloak --" STAFF_APP_URL=http://staff.localhost:8070 scripts/keycloak-staff-app.sh`.
+`KEYCLOAK_EXEC="kubectl -n carsharing exec deploy/keycloak --" STAFF_APP_URL=http://staff.localhost:8070 scripts/keycloak-staff-app.sh`
+(in the backend repository).
 
 ## Secrets
 
 Each chart has `env` (database name, the URLs of the services it asks) and `secrets` (database user and password,
 its client secret in the Keycloak realm `services`; local development values only). Your real test keys (Stripe for
-Trips, Twilio for Notifications and Accounts) stay in the repository's `.env.local`: `local-secrets.sh` writes them to
-`local-secrets/<chart>.yaml`, which Git ignores and `local-cluster.sh` adds to that chart. The web app's public keys
-(Maps, Stripe's publishable key) are built into its image from the frontend's `.env.local` (frontend README). In
-production a chart gets `existingSecret` instead and nothing secret goes through Helm.
+Trips, Twilio for Notifications and Accounts) stay in the backend's `.env.local` and never come here:
+
+- `scripts/local-secrets.sh --apply` writes them into the Secrets `<chart>-local` in the cluster (kubectl), which every
+  deployable reads last. Helm and Argo CD never own those Secrets, so a sync from Git keeps them. Restart the
+  deployments afterwards (`kubectl -n carsharing rollout restart deploy/trips deploy/notifications deploy/accounts`).
+- Without `--apply` it only writes `local-secrets/<chart>.yaml` (ignored by Git), which `local-cluster.sh` adds to that
+  chart: the way before Argo CD.
+
+The web app's public keys (Maps, Stripe's publishable key) are built into its image from the frontend's `.env.local`
+(frontend README). Grafana's admin password and Argo CD's are generated in the cluster; the GitHub token Argo CD reads
+this repository with is a Secret you create (below). In production a chart gets `existingSecret` instead and nothing
+secret goes through Helm or Git.
 
 ## Local cluster
 
 ```bash
-./mvnw -DskipTests package jib:dockerBuild                          # images carsharing/<deployable>:latest
+# images, in the code repositories next to this one
+(cd ../peer-2-peer-car-sharing && ./mvnw -DskipTests package jib:dockerBuild)   # carsharing/<deployable>:latest
 (cd ../peer-2-peer-car-sharing-frontend && docker build -t carsharing/frontend \
   $(grep -E '^NEXT_PUBLIC_(GOOGLE_MAPS_API_KEY|GOOGLE_MAPS_MAP_ID|STRIPE_PUBLISHABLE_KEY)=' .env.local | sed 's/^/--build-arg /') .)
 docker build -t carsharing/staff ../peer-2-peer-car-sharing-staff     # the staff console (STAFF=false leaves it out)
-# any local cluster; for example k3s in Docker, Ingress on http://localhost:8070:
-docker run -d --name carsharing-k3s --privileged --memory 8g -p 6445:6443 -p 8070:80 \
+# any local cluster; for example k3s in Docker, Ingress on http://localhost:8070. 11 GB: the app needs about 6.5 GB,
+# monitoring and Argo CD about 1.5 GB more (an 8 GB node was OOM-killing JVMs)
+docker run -d --name carsharing-k3s --privileged --memory 11g -p 6445:6443 -p 8070:80 \
   rancher/k3s:v1.34.1-k3s1 server --disable metrics-server
 docker save carsharing/gateway carsharing/trips carsharing/media carsharing/notifications carsharing/community \
   carsharing/support carsharing/catalog carsharing/accounts carsharing/frontend carsharing/staff \
@@ -79,9 +106,11 @@ docker save carsharing/gateway carsharing/trips carsharing/media carsharing/noti
 docker cp ../peer-2-peer-car-sharing-frontend/keycloak-theme/dist_keycloak/carsharing-keycloak-theme.jar \
   carsharing-k3s:/opt/carsharing/carsharing-keycloak-theme.jar
 docker exec carsharing-k3s chmod 644 /opt/carsharing/carsharing-keycloak-theme.jar
-deploy/k8s/local-cluster.sh --set keycloak.themeJarHostPath=/opt/carsharing/carsharing-keycloak-theme.jar
-scripts/seed-demo.sh http://localhost:8070 http://localhost:8070/auth   # with the fake providers (fixed phone code)
-deploy/k8s/local-secrets.sh && deploy/k8s/local-cluster.sh ...          # then your Stripe and Twilio keys
+scripts/local-cluster.sh --set keycloak.themeJarHostPath=/opt/carsharing/carsharing-keycloak-theme.jar
+(cd ../peer-2-peer-car-sharing && scripts/seed-demo.sh http://localhost:8070 http://localhost:8070/auth)
+scripts/local-secrets.sh --apply                                      # then your Stripe and Twilio keys
+scripts/install-monitoring.sh                                         # Prometheus and Grafana
+scripts/install-argocd.sh                                             # Argo CD, from then on deploys from Git
 ```
 
 Open http://localhost:8070 and log in as `bo.renter@example.com` / `renter-demo-pass` or, on the host side,
@@ -89,19 +118,76 @@ Open http://localhost:8070 and log in as `bo.renter@example.com` / `renter-demo-
 `admin`, a supervisor; development only).
 
 `local-cluster.sh` installs the platform, then the services one at a time (seven JVMs starting together on one small
-node starve each other past their startup probes), then the gateway, the web app and the staff console. The realm files become the
-`keycloak-realms` ConfigMap (create it from the host or inside the node, not from a macOS `tar` without
-`COPYFILE_DISABLE=1`, which adds `._*` files Keycloak can't parse). A later `helm upgrade` of the platform needs the
-same `--set keycloak.themeJarHostPath=...` again, or Keycloak restarts without the login theme. `k9s` with the cluster's kubeconfig shows the pods,
-logs and events.
+node starve each other past their startup probes), then the gateway, the web app and the staff console. The realm
+files (backend `deploy/compose/keycloak/realms`, `BACKEND_DIR`) become the `keycloak-realms` ConfigMap (create it from
+the host or inside the node, not from a macOS `tar` without `COPYFILE_DISABLE=1`, which adds `._*` files Keycloak
+can't parse). A later `helm upgrade` of the platform needs the same `--set keycloak.themeJarHostPath=...` again, or
+Keycloak restarts without the login theme (Argo CD passes it as a parameter). `k9s` with the cluster's kubeconfig
+shows the pods, logs and events.
+
+**A new image** (same tag `latest`) changes nothing in Git, so Argo CD doesn't roll it out: import it into the node
+and `kubectl -n carsharing rollout restart deploy/<name>`. Committing a versioned `global.imageTag` (or a chart's
+`image.tag`) here is the GitOps way; CI will do that in production.
+
+## Argo CD
+
+http://argocd.localhost:8070, user `admin`, password:
+`kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d`.
+
+The root Application `carsharing-apps` (`argocd/root-app.yaml`) deploys `argocd/apps` from GitHub, which makes one
+Application per release with the same names `local-cluster.sh` and `install-monitoring.sh` use, so Argo CD takes over
+what is already installed: `carsharing-platform`, `trips`, `media`, `notifications`, `community`, `support`, `catalog`,
+`accounts`, `gateway`, `frontend`, `staff`, `carsharing-monitoring` and `kube-prometheus-stack`.
+
+- **It reads GitHub, not this folder.** Nothing reaches the cluster through Argo CD until `main` is pushed. Argo CD
+  looks for new commits every 3 minutes ("Refresh" in the UI to look now).
+- **Read access** to this private repository: a fine-grained GitHub token (Repository access: only this repository;
+  Permissions: Contents read-only). Store it in the cluster yourself, never in Git:
+
+  ```bash
+  kubectl -n argocd create secret generic repo-carsharing-gitops \
+    --from-literal=type=git \
+    --from-literal=url=https://github.com/markok3/peer-2-peer-car-sharing-gitops.git \
+    --from-literal=username=markok3 --from-literal=password=<the token>
+  kubectl -n argocd label secret repo-carsharing-gitops argocd.argoproj.io/secret-type=repository
+  ```
+- **Sync is manual for now** (`autoSync: false` in `argocd/apps/values.yaml`): an Application whose Git version differs
+  from the cluster shows OutOfSync with the diff, and changes the cluster only when you press Sync. Once everything is
+  Synced, set `autoSync: true` and push: Argo CD then syncs by itself and undoes changes made by hand (self-heal).
+  Prune stays off, so a file removed from Git never deletes anything by itself. The root Application syncs itself.
+- Argo CD itself is installed by `install-argocd.sh` (Helm), not by Argo CD.
+
+## Monitoring (Prometheus and Grafana)
+
+Grafana: http://grafana.localhost:8070, user `admin`, password:
+`kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
+
+kube-prometheus-stack (`environments/local/kube-prometheus-stack.yaml`) in namespace `monitoring`: Prometheus (30 s
+scrapes, 3 days, 2 GB volume), Grafana, the operator, kube-state-metrics and node-exporter; no Alertmanager, and no
+scrapes of the control plane k3s runs inside one process. `charts/carsharing-monitoring` adds:
+
+- a ServiceMonitor for the gateway and the seven services: each answers `/actuator/prometheus` (Micrometer); a new
+  Spring deployable goes into `springServices` in its `values.yaml`;
+- the Kafka exporter: consumer lag per group, topic and partition;
+- the dashboards (folder "Carsharing", JSON in `charts/carsharing-monitoring/dashboards/`):
+  - **Spring services**: up, requests per second, 5xx share, p95 per service and the slowest routes, 4xx, JVM heap and
+    GC, CPU, threads, Hikari connections, Kafka listeners, container memory against its limit, restarts;
+  - **Gateway**: requests per route and status, rate limits (429 per route: the Redis token buckets answer 429 with
+    `Retry-After`), p95 per path, the routes' circuit breakers and fallbacks;
+  - **Circuit breakers**: every Resilience4j breaker (gateway routes, catalog → trips, support → catalog, ...);
+  - **Kafka**: lag per group and topic, messages in per topic, consumption per group.
+
+Grafana's own "Kubernetes / Compute Resources" dashboards show each pod's memory and CPU (what `kubectl top` would,
+which needs the metrics-server this cluster runs without).
 
 ## Production (not built yet)
 
 The same picture with a real domain as `global.appPublicUrl` (and `global.staffPublicUrl`, behind an IP allow-list
 or VPN): TLS from cert-manager on the Ingress, several replicas
 of the web app, the gateway and the busy services with an HPA, images from a CDN (`global.s3PublicUrl`), deploys from
-CI. Still to build (`docs/architecture/migration-step-12-kubernetes-v1.md`, "Production"): `values-prod.yaml` with the
+CI committing image tags here. Still to build (backend `docs/architecture/migration-step-12-kubernetes-v1.md`, "Production"):
+`environments/prod/` with the
 infrastructure switched off in favour of operators (Strimzi Kafka with three brokers, ACLs and `KafkaTopic` resources;
 CloudNativePG with backups), a managed or replicated Redis (`redis.enabled: false` and `config.REDIS_HOST`), Secrets from Sealed Secrets or External Secrets, a Keycloak image with the login theme,
-PodDisruptionBudgets, NetworkPolicies (only the Ingress reaches the gateway, `/internal` only from its callers) and
-Grafana dashboards (consumer lag, outbox backlog, p95 per route, circuit breakers).
+PodDisruptionBudgets, NetworkPolicies (only the Ingress reaches the gateway, `/internal` only from its callers),
+Alertmanager with alert rules, the outbox backlog as a metric, and Argo CD logins through Keycloak.
