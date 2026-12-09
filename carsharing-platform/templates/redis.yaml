@@ -1,0 +1,52 @@
+{{- if .Values.redis.enabled }}
+# Redis for the gateway's rate limits, the accounts service's wrong-password counts and the community service's
+# WebSocket tickets: short-lived counters only, so one pod without a volume is enough locally (a restart empties the
+# buckets). Production: a managed Redis (ElastiCache, Memorystore) or a replicated one, set REDIS_HOST.
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    app: redis
+    app.kubernetes.io/part-of: carsharing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          args: ["redis-server", "--maxmemory", "{{ .Values.redis.maxMemory }}", "--maxmemory-policy", "volatile-ttl"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 20
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 20m
+            limits:
+              memory: 192Mi
+{{- end }}

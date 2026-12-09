@@ -4,7 +4,6 @@ global:
   secretName: carsharing-secrets
   imageTag: latest
   imagePullPolicy: IfNotPresent
-  # Where the browser (and so the tokens' iss) reaches Keycloak: through the Ingress, under /auth.
   # The app's one public address, the Ingress (the web app, /api, /ws, /auth, images). Everything else follows from it:
   # Keycloak's public URL and the tokens' issuer (<appPublicUrl>/auth), the login theme's links, CORS, image URLs.
   # Locally the Ingress of the k3s cluster in deploy/k8s/README.md; a real domain in production.
@@ -21,6 +20,7 @@ config:
   MAIL_HOST: smtp4dev
   MAIL_PORT: "25"
   MEDIA_S3_ENDPOINT: http://s3mock:9090
+  REDIS_HOST: redis
 
 # Secrets every deployable needs (none today). Since step 12 each deployable has its own Secret (its chart's
 # "secrets", or existingSecret in production): database user, client secrets, provider keys.
@@ -74,6 +74,11 @@ s3mock:
   image: adobe/s3mock:5.2.3
   bucket: carsharing-media
   storage: 2Gi
+
+redis:
+  enabled: true                 # false when REDIS_HOST (config) points at a managed Redis
+  image: redis:8-alpine
+  maxMemory: 128mb
 
 smtp4dev:
   enabled: true
