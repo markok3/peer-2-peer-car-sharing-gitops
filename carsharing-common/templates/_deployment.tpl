@@ -56,8 +56,11 @@ spec:
           env:
             - name: SERVER_PORT
               value: {{ .Values.containerPort | quote }}
+            # Heap share of the container's memory limit. The rest is for what the JVM needs outside the heap
+            # (metaspace, code cache, threads, Netty and Kafka buffers, native libraries such as libwebp): at 75 % a
+            # busy service went over its limit and was OOM-killed.
             - name: JAVA_TOOL_OPTIONS
-              value: "-XX:MaxRAMPercentage=75"
+              value: "-XX:MaxRAMPercentage={{ (.Values.jvm).maxRamPercentage | default 60 }}"
             {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
               value: {{ $value | quote }}

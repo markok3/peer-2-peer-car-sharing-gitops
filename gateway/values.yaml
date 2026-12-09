@@ -18,12 +18,13 @@ env:
   CATALOG_URL: http://catalog:8088
   ACCOUNTS_URL: http://accounts:8089
 
+# Netty may take as much direct (off-heap) memory as the heap, so the gateway needs room on both sides of it.
 resources:
   requests:
     cpu: 100m
     memory: 256Mi
   limits:
-    memory: 512Mi
+    memory: 768Mi
 
 startupProbe:
   failureThreshold: 30          # x 5 s
