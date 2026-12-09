@@ -54,7 +54,10 @@ spec:
             - name: KC_HTTP_RELATIVE_PATH
               value: /auth
             - name: KC_HOSTNAME
-              value: {{ .Values.global.keycloakPublicUrl | quote }}
+              value: {{ printf "%s/auth" .Values.global.appPublicUrl | quote }}
+            # The login theme's links back to the web app (Log in / Sign up, Renter / Host)
+            - name: CARSHARING_APP_URL
+              value: {{ .Values.global.appPublicUrl | quote }}
             - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
               value: "true"
             - name: KC_HTTP_ENABLED
@@ -86,9 +89,22 @@ spec:
             - name: realms
               mountPath: /opt/keycloak/data/import
               readOnly: true
+            {{- with .Values.keycloak.themeJarHostPath }}
+            - name: theme
+              mountPath: /opt/keycloak/providers/carsharing-keycloak-theme.jar
+              readOnly: true
+            {{- end }}
       volumes:
         - name: realms
           configMap:
             name: {{ .Values.keycloak.realmsConfigMap }}
             optional: true
+        {{- with .Values.keycloak.themeJarHostPath }}
+        # The login theme jar built in the frontend repo (keycloak-theme/), for a local cluster only: copied onto the
+        # node, because a 2.5 MB jar does not fit a ConfigMap. Production builds it into a Keycloak image.
+        - name: theme
+          hostPath:
+            path: {{ . }}
+            type: File
+        {{- end }}
 {{- end }}

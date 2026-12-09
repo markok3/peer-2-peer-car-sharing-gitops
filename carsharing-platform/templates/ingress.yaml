@@ -1,7 +1,9 @@
 {{- if .Values.ingress.enabled }}
-# The only way in (plan v1, step 2): /api and /ws to the gateway, /auth to Keycloak. Swagger and actuator are not
-# exposed; /internal does not exist outside the cluster. Locally the S3Mock bucket is served under /<bucket> too
-# (path-style), so browsers upload with presigned URLs and load public images through the same address.
+# The only way in (plan v1, step 2): /api and /ws to the gateway, /auth to Keycloak, and since step 12 every other path
+# to the web app (ingress.frontend), so the browser sees one origin and needs no CORS. The web app's own login routes
+# (/api/auth, Auth.js) are the longer prefix and go to it, not to the gateway. Swagger and actuator are not exposed;
+# /internal does not exist outside the cluster. Locally the S3Mock bucket is served under /<bucket> too (path-style,
+# its own Ingress below), so browsers upload with presigned URLs and load public images through the same address.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -18,6 +20,15 @@ spec:
       {{- end }}
       http:
         paths:
+          {{- if .Values.ingress.frontend }}
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 3000
+          {{- end }}
           - path: /api
             pathType: Prefix
             backend:
@@ -39,7 +50,41 @@ spec:
                 name: keycloak
                 port:
                   number: 8080
-          {{- if .Values.s3mock.enabled }}
+          {{- if .Values.ingress.frontend }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 3000
+          {{- end }}
+{{- if .Values.s3mock.enabled }}
+---
+# The local bucket on the app's address. Its own Ingress, so only this path drops the web app's login cookies
+# (Auth.js, chunked, more than S3Mock's Tomcat accepts in a header): with Traefik (k3s) through the Middleware below;
+# other controllers need their own way, or global.s3PublicUrl on another host. In production images come from a CDN on
+# its own host, which never gets these cookies.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: carsharing-media
+  labels:
+    app.kubernetes.io/part-of: carsharing
+  {{- if .Capabilities.APIVersions.Has "traefik.io/v1alpha1/Middleware" }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: {{ .Release.Namespace }}-strip-cookies@kubernetescrd
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - {{- with .Values.ingress.host }}
+      host: {{ . }}
+      {{- end }}
+      http:
+        paths:
           - path: /{{ .Values.s3mock.bucket }}
             pathType: Prefix
             backend:
@@ -47,5 +92,16 @@ spec:
                 name: s3mock
                 port:
                   number: 9090
-          {{- end }}
+{{- if .Capabilities.APIVersions.Has "traefik.io/v1alpha1/Middleware" }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: strip-cookies
+spec:
+  headers:
+    customRequestHeaders:
+      Cookie: ""                # an empty value removes the header
+{{- end }}
+{{- end }}
 {{- end }}

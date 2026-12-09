@@ -9,10 +9,11 @@ data:
   {{- range $key, $value := .Values.config }}
   {{ $key }}: {{ $value | quote }}
   {{- end }}
-  KEYCLOAK_URL: {{ .Values.global.keycloakPublicUrl | quote }}
-  CORS_ALLOWED_ORIGINS: {{ .Values.global.corsAllowedOrigins | quote }}
-  MEDIA_S3_PUBLIC_ENDPOINT: {{ .Values.global.s3PublicUrl | quote }}
-  MEDIA_PUBLIC_BASE_URL: {{ printf "%s/%s" .Values.global.s3PublicUrl .Values.s3mock.bucket | quote }}
+  KEYCLOAK_URL: {{ printf "%s/auth" .Values.global.appPublicUrl | quote }}
+  CORS_ALLOWED_ORIGINS: {{ .Values.global.appPublicUrl | quote }}
+  {{- $s3 := .Values.global.s3PublicUrl | default .Values.global.appPublicUrl }}
+  MEDIA_S3_PUBLIC_ENDPOINT: {{ $s3 | quote }}
+  MEDIA_PUBLIC_BASE_URL: {{ printf "%s/%s" $s3 .Values.s3mock.bucket | quote }}
   DEPLOYMENT_ENVIRONMENT: {{ .Values.global.environment | quote }}
   OTLP_EXPORT_ENABLED: {{ .Values.otelLgtm.enabled | quote }}
   OTLP_TRACES_URL: "http://otel-lgtm:4318/v1/traces"
