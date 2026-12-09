@@ -1,0 +1,11 @@
+apiVersion: v2
+name: notifications
+description: "The notifications service (migration step 5): emails and texts from other services' events; no HTTP API. Install with deploy/k8s/values-local.yaml (or values-prod.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

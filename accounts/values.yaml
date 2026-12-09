@@ -1,0 +1,42 @@
+# The accounts service (migration step 10): renter and host accounts, their logins in Keycloak, license checks
+# and phone codes. Asks Balances (Trips) whether a host can be paid (client carsharing-accounts). One replica and
+# Recreate: the wrong-password throttle is in memory (Redis before a second replica).
+name: accounts
+replicaCount: 1
+strategy:
+  type: Recreate
+
+image:
+  repository: carsharing/accounts
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8089
+
+env:
+  DB_NAME: carsharing_accounts
+  BALANCES_URL: http://trips:8081
+
+# Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
+# defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  DB_USER: carsharing_accounts
+  DB_PASSWORD: carsharing
+  SERVICE_CLIENT_SECRET: carsharing-accounts-dev-secret
+  KEYCLOAK_RENTERS_API_ADMIN_SECRET: renters-api-admin-dev-secret
+  KEYCLOAK_HOSTS_API_ADMIN_SECRET: hosts-api-admin-dev-secret
+  VERIFF_API_KEY: ""
+  VERIFF_SHARED_SECRET: ""
+  TWILIO_ACCOUNT_SID: ""
+  TWILIO_AUTH_TOKEN: ""
+  TWILIO_VERIFY_SERVICE_SID: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 900Mi
+
+startupProbe:
+  failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once

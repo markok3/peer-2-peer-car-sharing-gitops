@@ -1,0 +1,33 @@
+# The notifications service (migration step 5): emails and texts from other services' events, its own copies of
+# how to reach accounts. No HTTP API and no gateway route; the Service only serves the probes.
+name: notifications
+replicaCount: 1
+
+image:
+  repository: carsharing/notifications
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8083
+
+env:
+  DB_NAME: carsharing_notifications
+
+# Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
+# defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  DB_USER: carsharing_notifications
+  DB_PASSWORD: carsharing
+  TWILIO_ACCOUNT_SID: ""
+  TWILIO_AUTH_TOKEN: ""
+  SENDGRID_API_KEY: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 900Mi
+
+startupProbe:
+  failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once

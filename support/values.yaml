@@ -1,0 +1,32 @@
+# The support service (migration step 7): support cases and the staff audit log. Asks Listing (catalog service)
+# over /internal with a token of the Keycloak realm "services" (client carsharing-support).
+name: support
+replicaCount: 1
+
+image:
+  repository: carsharing/support
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8086
+
+env:
+  DB_NAME: carsharing_support
+  LISTING_URL: http://catalog:8088
+
+# Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
+# defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  DB_USER: carsharing_support
+  DB_PASSWORD: carsharing
+  SERVICE_CLIENT_SECRET: carsharing-support-dev-secret
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 900Mi
+
+startupProbe:
+  failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once

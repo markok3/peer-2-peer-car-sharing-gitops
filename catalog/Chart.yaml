@@ -1,0 +1,11 @@
+apiVersion: v2
+name: catalog
+description: "The catalog service (migration step 9): Listing, Favourites, the vehicle catalog; asks Booking for free dates. Install with deploy/k8s/values-local.yaml (or values-prod.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

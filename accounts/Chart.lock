@@ -1,0 +1,6 @@
+dependencies:
+- name: carsharing-common
+  repository: file://../carsharing-common
+  version: 0.2.0
+digest: sha256:e69049f23305aec27a8058748d9a2f0c835a2316df2b84dbb6d2a54fafab7631
+generated: "2026-12-09T04:24:57.396117757Z"

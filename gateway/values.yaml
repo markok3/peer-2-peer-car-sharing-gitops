@@ -1,4 +1,5 @@
-# The gateway: the only deployable the Ingress sends traffic to (/api, /ws). Shared settings (Keycloak, OTLP,
+# The gateway: the only deployable the Ingress sends traffic to (/api, /ws); it routes each service's paths to it
+# (no catch-all since step 11). Shared settings (Keycloak, OTLP,
 # CORS) come from the platform's ConfigMap; here only what is the gateway's own.
 name: gateway
 replicaCount: 1
@@ -10,7 +11,12 @@ image:
 containerPort: 8080
 
 env:
-  MONOLITH_URL: http://monolith:8081
+  TRIPS_URL: http://trips:8081
+  MEDIA_URL: http://media:8082
+  COMMUNITY_URL: http://community:8084
+  SUPPORT_URL: http://support:8086
+  CATALOG_URL: http://catalog:8088
+  ACCOUNTS_URL: http://accounts:8089
 
 resources:
   requests:

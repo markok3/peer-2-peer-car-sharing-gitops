@@ -1,0 +1,11 @@
+apiVersion: v2
+name: media
+description: "The media service (migration step 4): image uploads to S3, processing into WebP variants. Install with deploy/k8s/values-local.yaml (or values-prod.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

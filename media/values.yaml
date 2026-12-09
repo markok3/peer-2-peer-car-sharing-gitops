@@ -1,0 +1,31 @@
+# The media service (migration step 4): uploads straight to S3 (S3Mock locally), WebP variants, its own database.
+name: media
+replicaCount: 1
+
+image:
+  repository: carsharing/media
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8082
+
+env:
+  DB_NAME: carsharing_media
+
+# Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
+# defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  DB_USER: carsharing_media
+  DB_PASSWORD: carsharing
+  MEDIA_S3_ACCESS_KEY_ID: local
+  MEDIA_S3_SECRET_ACCESS_KEY: local
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 900Mi
+
+startupProbe:
+  failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once
