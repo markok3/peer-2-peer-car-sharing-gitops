@@ -1,0 +1,33 @@
+# The web app (Next.js standalone server). The browser reaches the API, Keycloak and the images on the same address
+# through the Ingress (/api/v1, /ws, /auth, /<bucket>); this server calls the gateway and Keycloak by Service name.
+name: frontend
+replicaCount: 1
+
+image:
+  repository: carsharing/frontend
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 3000
+
+# Run-time settings of the server. KEYCLOAK_URL (the tokens' issuer) and AUTH_URL (the app's public address) come from
+# global.appPublicUrl (Keycloak is <appPublicUrl>/auth).
+env:
+  API_INTERNAL_BASE_URL: http://gateway:8080/api
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+  KEYCLOAK_CLIENT_ID: carsharing-web
+  AUTH_TRUST_HOST: "true"
+
+# Local development values (the same as the realm files and the frontend's .env.example). Production sets
+# existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  AUTH_SECRET: local-cluster-only-auth-secret-change-me-in-production
+  KEYCLOAK_RENTERS_CLIENT_SECRET: renters-web-dev-secret
+  KEYCLOAK_HOSTS_CLIENT_SECRET: hosts-web-dev-secret
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi

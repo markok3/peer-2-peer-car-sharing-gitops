@@ -1,0 +1,51 @@
+{{- /* Not the library's Spring Boot deployment: a Node server, no shared ConfigMap, no actuator probes. */ -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "carsharing.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "carsharing.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "carsharing.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ .Values.name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+          {{- if or .Values.secrets .Values.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ include "carsharing.secretName" . }}
+          {{- end }}
+          env:
+            - name: PORT
+              value: {{ .Values.containerPort | quote }}
+            - name: KEYCLOAK_URL
+              value: {{ printf "%s/auth" .Values.global.appPublicUrl | quote }}
+            - name: AUTH_URL
+              value: {{ required "global.appPublicUrl is required" .Values.global.appPublicUrl | quote }}
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          # The standalone server listens only once it is ready; a page would call the API, so the probes don't.
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 15
