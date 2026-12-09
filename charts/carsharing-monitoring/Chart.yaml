@@ -1,0 +1,9 @@
+apiVersion: v2
+name: carsharing-monitoring
+description: >-
+  What Prometheus and Grafana (kube-prometheus-stack) need to know about the carsharing app (step 12 v4): the
+  ServiceMonitor for the gateway and the services, the Kafka exporter (consumer lag) and the Grafana dashboards.
+  Needs kube-prometheus-stack's CRDs; install into namespace monitoring with environments/local/values.yaml.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
