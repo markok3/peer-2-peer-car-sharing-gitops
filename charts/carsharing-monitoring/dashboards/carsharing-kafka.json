@@ -88,7 +88,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Messages published but not yet consumed. Should drop back to 0 after a burst.",
+      "description": "Messages published but not yet consumed. Should drop back to 0 after a burst. Partitions a group has never committed on report -1 and are left out.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -102,7 +102,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (consumergroup) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"})",
+          "expr": "sum by (consumergroup) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"} >= 0)",
           "legendFormat": "{{consumergroup}}",
           "range": true,
           "instant": false
@@ -159,7 +159,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"}) > 0",
+          "expr": "sum by (consumergroup, topic) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"} >= 0) > 0",
           "legendFormat": "{{consumergroup}} \u2190 {{topic}}",
           "range": true,
           "instant": false
@@ -216,7 +216,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(15, sum by (consumergroup, topic) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"}))",
+          "expr": "topk(15, sum by (consumergroup, topic) (kafka_consumergroup_lag{consumergroup=~\"$group\", topic=~\"$topic\"} >= 0))",
           "legendFormat": "{{consumergroup}} \u2190 {{topic}}",
           "range": true,
           "instant": false
