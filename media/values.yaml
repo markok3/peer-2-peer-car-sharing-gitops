@@ -20,12 +20,17 @@ secrets:
   MEDIA_S3_ACCESS_KEY_ID: local
   MEDIA_S3_SECRET_ACCESS_KEY: local
 
+# Image processing decodes photos in the heap (about 8 MB per megapixel, app.media.processing-megapixels at a time)
+# and encodes WebP with libwebp outside it, so Media gets more memory than the other services and half of it as heap.
 resources:
   requests:
     cpu: 100m
-    memory: 512Mi
+    memory: 768Mi
   limits:
-    memory: 900Mi
+    memory: 1536Mi
+
+jvm:
+  maxRamPercentage: 50
 
 startupProbe:
   failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once
