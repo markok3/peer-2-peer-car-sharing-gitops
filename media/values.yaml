@@ -8,9 +8,6 @@ image:
 
 containerPort: 8082
 
-env:
-  DB_NAME: carsharing_media
-
 # Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
 # defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
 existingSecret: ""
@@ -21,16 +18,21 @@ secrets:
   MEDIA_S3_SECRET_ACCESS_KEY: local
 
 # Image processing decodes photos in the heap (about 8 MB per megapixel, app.media.processing-megapixels at a time)
-# and encodes WebP with libwebp outside it, so Media gets more memory than the other services and half of it as heap.
+# and encodes WebP with libwebp outside it, so Media gets more memory than the other services and a smaller share of
+# it as heap. MALLOC_ARENA_MAX keeps glibc from giving every processing thread its own native memory arena.
+env:
+  DB_NAME: carsharing_media
+  MALLOC_ARENA_MAX: "2"
+
 resources:
   requests:
     cpu: 100m
     memory: 768Mi
   limits:
-    memory: 1536Mi
+    memory: 1280Mi
 
 jvm:
-  maxRamPercentage: 50
+  maxRamPercentage: 45
 
 startupProbe:
   failureThreshold: 120         # x 5 s: up to 10 minutes. Flyway on an empty database, and on a small node all JVMs start at once
