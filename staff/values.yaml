@@ -1,0 +1,38 @@
+# The staff console (Next.js standalone server, the staff repo). Its own address (global.staffPublicUrl) and its own
+# Ingress, so it can be locked down apart from the web app (VPN, IP allow-list) and its login cookies never mix with
+# the web app's. Every API call runs on this server: it reaches the gateway and Keycloak by Service name; the browser
+# only sees this app and Keycloak's staff login under global.appPublicUrl/auth.
+name: staff
+replicaCount: 1
+
+image:
+  repository: carsharing/staff
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 3001
+
+# Run-time settings of the server. KEYCLOAK_URL (the tokens' issuer) comes from global.appPublicUrl, AUTH_URL (this
+# app's public address, Keycloak's redirect back) from global.staffPublicUrl.
+env:
+  API_INTERNAL_BASE_URL: http://gateway:8080/api
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+  KEYCLOAK_CLIENT_ID: carsharing-web
+  AUTH_TRUST_HOST: "true"
+
+# Local development values (the same as the staff realm file and the staff repo's .env.example). Production sets
+# existingSecret instead and keeps these out of Helm.
+existingSecret: ""
+secrets:
+  AUTH_SECRET: local-cluster-only-staff-auth-secret-change-me-in-production
+  KEYCLOAK_STAFF_CLIENT_SECRET: staff-web-dev-secret
+
+ingress:
+  enabled: true
+  className: ""                 # the cluster's default (Traefik in k3s, ingress-nginx elsewhere)
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 384Mi

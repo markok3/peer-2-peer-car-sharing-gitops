@@ -1,0 +1,28 @@
+{{- if .Values.ingress.enabled }}
+{{- /* The host of global.staffPublicUrl, without scheme or port (http://staff.localhost:8070 -> staff.localhost). */}}
+{{- $host := regexReplaceAll ":[0-9]+$" (urlParse (required "global.staffPublicUrl is required" .Values.global.staffPublicUrl)).host "" }}
+# The staff console's own way in: every path on its host, its login routes (/api/auth) included. A host rule is more
+# specific than the platform Ingress's paths on any host, so nothing on this host reaches the gateway or the web app.
+# In production put the IP allow-list or VPN here (support v3).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "carsharing.labels" . | nindent 4 }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Values.name }}
+                port:
+                  number: {{ .Values.containerPort }}
+{{- end }}

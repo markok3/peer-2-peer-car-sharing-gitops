@@ -11,6 +11,9 @@ data:
   {{- end }}
   KEYCLOAK_URL: {{ printf "%s/auth" .Values.global.appPublicUrl | quote }}
   CORS_ALLOWED_ORIGINS: {{ .Values.global.appPublicUrl | quote }}
+  {{- with .Values.global.staffPublicUrl }}
+  STAFF_APP_URL: {{ . | quote }}
+  {{- end }}
   {{- $s3 := .Values.global.s3PublicUrl | default .Values.global.appPublicUrl }}
   MEDIA_S3_PUBLIC_ENDPOINT: {{ $s3 | quote }}
   MEDIA_PUBLIC_BASE_URL: {{ printf "%s/%s" $s3 .Values.s3mock.bucket | quote }}

@@ -58,6 +58,11 @@ spec:
             # The login theme's links back to the web app (Log in / Sign up, Renter / Host)
             - name: CARSHARING_APP_URL
               value: {{ .Values.global.appPublicUrl | quote }}
+            {{- with .Values.global.staffPublicUrl }}
+            # The staff realm's login client redirects back to the staff console (realm file, first import only)
+            - name: CARSHARING_STAFF_APP_URL
+              value: {{ . | quote }}
+            {{- end }}
             - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
               value: "true"
             - name: KC_HTTP_ENABLED
