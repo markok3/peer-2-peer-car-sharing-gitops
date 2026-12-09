@@ -17,6 +17,10 @@ spec:
       labels:
         app: kafka-exporter
     spec:
+      # Kafka advertises itself as "kafka:9092", a name that resolves only in the app's namespace: search there too
+      dnsConfig:
+        searches:
+          - {{ .Values.appNamespace }}.svc.cluster.local
       containers:
         - name: kafka-exporter
           image: {{ .Values.kafkaExporter.image }}
