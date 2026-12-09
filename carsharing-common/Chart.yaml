@@ -4,4 +4,4 @@ description: >-
   Library chart (migration step 2, D12): the Deployment, Service and label templates every carsharing deployable
   uses. Not installable on its own; each deployable's chart depends on it, as in course sections 16 and 17.
 type: library
-version: 0.1.0
+version: 0.2.0

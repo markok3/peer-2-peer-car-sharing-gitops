@@ -5,5 +5,5 @@ description: >-
   the Ingress, and for a local cluster Postgres, Kafka, Keycloak, S3Mock, smtp4dev and Grafana LGTM. In production
   each infrastructure piece is switched off here and comes from an operator or a managed service (D15).
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "0.0.1-SNAPSHOT"

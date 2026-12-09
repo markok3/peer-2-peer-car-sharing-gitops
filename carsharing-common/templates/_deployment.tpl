@@ -2,8 +2,10 @@
 A Spring Boot deployable. Its configuration comes from three places, later ones winning:
   1. the platform's shared ConfigMap and Secret (global.configMapName, global.secretName): where Postgres, Kafka,
      Keycloak, S3 and the OTLP collector are;
-  2. .Values.env: this deployable's own settings (port, database name, routes);
-  3. nothing else: no Config Server (D14).
+  2. the deployable's own Secret (.Values.secrets or .Values.existingSecret, _secret.tpl): database user, client
+     secrets, provider keys (step 12);
+  3. .Values.env: this deployable's own settings (port, database name, the other services' URLs);
+  nothing else: no Config Server (D14).
 Probes are Spring Boot's actuator health groups (management.endpoint.health.probes.enabled=true).
 */}}
 {{- define "carsharing.deployment" -}}
@@ -18,6 +20,8 @@ metadata:
     {{- include "carsharing.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  # longer than the startup probe allows (10 minutes), so a slow first start is not reported as a failed rollout
+  progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds | default 900 }}
   {{- with .Values.strategy }}
   strategy:
     {{- toYaml . | nindent 4 }}
@@ -43,6 +47,10 @@ spec:
             - secretRef:
                 name: {{ .Values.global.secretName }}
                 optional: true
+            {{- if or .Values.secrets .Values.existingSecret }}
+            - secretRef:
+                name: {{ include "carsharing.secretName" . }}
+            {{- end }}
           env:
             - name: SERVER_PORT
               value: {{ .Values.containerPort | quote }}

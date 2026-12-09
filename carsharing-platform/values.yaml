@@ -19,12 +19,9 @@ config:
   MAIL_PORT: "25"
   MEDIA_S3_ENDPOINT: http://s3mock:9090
 
-# Local development secrets only (the same as deploy/compose and the realm files). Production gets its own Secret.
-secrets:
-  DB_USER: carsharing_app
-  DB_PASSWORD: carsharing
-  KEYCLOAK_RENTERS_API_ADMIN_SECRET: renters-api-admin-dev-secret
-  KEYCLOAK_HOSTS_API_ADMIN_SECRET: hosts-api-admin-dev-secret
+# Secrets every deployable needs (none today). Since step 12 each deployable has its own Secret (its chart's
+# "secrets", or existingSecret in production): database user, client secrets, provider keys.
+secrets: {}
 
 ingress:
   enabled: true
@@ -39,6 +36,16 @@ postgres:
   keycloakDb: keycloak
   keycloakUser: keycloak
   keycloakPassword: keycloak
+  # One database and user per service (D7), created on the first start of an empty volume. Must match each chart's
+  # DB_NAME, DB_USER and DB_PASSWORD (local development values; production: CloudNativePG, D15).
+  databases:
+    - {name: carsharing, user: carsharing_app, password: carsharing}                    # trips (the monolith's)
+    - {name: carsharing_media, user: carsharing_media, password: carsharing}
+    - {name: carsharing_notifications, user: carsharing_notifications, password: carsharing}
+    - {name: carsharing_community, user: carsharing_community, password: carsharing}
+    - {name: carsharing_support, user: carsharing_support, password: carsharing}
+    - {name: carsharing_catalog, user: carsharing_catalog, password: carsharing}
+    - {name: carsharing_accounts, user: carsharing_accounts, password: carsharing}
 
 kafka:
   enabled: true
