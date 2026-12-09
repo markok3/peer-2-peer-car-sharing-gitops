@@ -1,0 +1,41 @@
+# What Argo CD deploys from this repository (step 12 v4). A change here (or anywhere in the repository) reaches the
+# cluster after it is pushed to GitHub: Argo CD reads GitHub, not this PC.
+repoURL: https://github.com/markok3/peer-2-peer-car-sharing-gitops.git
+targetRevision: main
+project: default
+
+# false: Argo CD shows what differs (OutOfSync) and changes nothing until someone presses Sync. true: it syncs on its
+# own and undoes changes made by hand (self-heal). Prune stays off either way: a file removed from Git never deletes
+# a database by itself.
+autoSync: false
+
+# The environment's values, passed to every carsharing chart (like local-cluster.sh does)
+environmentValues: environments/local/values.yaml
+appNamespace: carsharing
+
+# The carsharing releases, in charts/<name>
+apps:
+  - name: carsharing-platform
+    # The login theme jar on the k3s node (README, "Local cluster"); without it Keycloak shows its own pages
+    parameters:
+      - name: keycloak.themeJarHostPath
+        value: /opt/carsharing/carsharing-keycloak-theme.jar
+  - name: trips
+  - name: media
+  - name: notifications
+  - name: community
+  - name: support
+  - name: catalog
+  - name: accounts
+  - name: gateway
+  - name: frontend
+  - name: staff
+
+monitoring:
+  namespace: monitoring
+  # Prometheus and Grafana from the upstream chart, with our values file from this repository
+  kubePrometheusStack:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    version: 94.6.0                     # the same version as scripts/install-monitoring.sh
+    valueFile: environments/local/kube-prometheus-stack.yaml

@@ -1,0 +1,77 @@
+{{- /* One Application per carsharing release; charts/<name> with the environment's values. */}}
+{{- range .Values.apps }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  project: {{ $.Values.project }}
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: charts/{{ .name }}
+    helm:
+      releaseName: {{ .name }}
+      valueFiles:
+        - ../../{{ $.Values.environmentValues }}
+      {{- with .parameters }}
+      parameters:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $.Values.appNamespace }}
+  {{- include "carsharing-apps.syncPolicy" $ | nindent 2 }}
+{{- end }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: carsharing-monitoring
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  project: {{ .Values.project }}
+  source:
+    repoURL: {{ .Values.repoURL }}
+    targetRevision: {{ .Values.targetRevision }}
+    path: charts/carsharing-monitoring
+    helm:
+      releaseName: carsharing-monitoring
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.monitoring.namespace }}
+  {{- include "carsharing-apps.syncPolicy" . | nindent 2 }}
+---
+{{- with .Values.monitoring.kubePrometheusStack }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  project: {{ $.Values.project }}
+  # Two sources: the upstream chart, and this repository for its values file ($values)
+  sources:
+    - repoURL: {{ .repoURL }}
+      chart: {{ .chart }}
+      targetRevision: {{ .version }}
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $values/{{ .valueFile }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $.Values.monitoring.namespace }}
+  {{- include "carsharing-apps.syncPolicy" (dict "Values" $.Values "serverSideApply" true) | nindent 2 }}
+{{- end }}

@@ -1,0 +1,8 @@
+apiVersion: v2
+name: carsharing-apps
+description: >-
+  App of apps (step 12 v4): one Argo CD Application per release of the local cluster, with the release names
+  scripts/local-cluster.sh and scripts/install-monitoring.sh use, so Argo CD takes over what is already installed.
+  The root Application (argocd/root-app.yaml) points at this chart.
+type: application
+version: 0.1.0
