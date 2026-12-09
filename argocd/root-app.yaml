@@ -9,7 +9,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/markok3/peer-2-peer-car-sharing-gitops.git
+    repoURL: git@github.com:markok3/peer-2-peer-car-sharing-gitops.git
     targetRevision: main
     path: argocd/apps
     helm:

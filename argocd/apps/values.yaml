@@ -1,6 +1,6 @@
 # What Argo CD deploys from this repository (step 12 v4). A change here (or anywhere in the repository) reaches the
 # cluster after it is pushed to GitHub: Argo CD reads GitHub, not this PC.
-repoURL: https://github.com/markok3/peer-2-peer-car-sharing-gitops.git
+repoURL: git@github.com:markok3/peer-2-peer-car-sharing-gitops.git
 targetRevision: main
 project: default
 

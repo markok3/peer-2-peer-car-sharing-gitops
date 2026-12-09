@@ -141,15 +141,16 @@ what is already installed: `carsharing-platform`, `trips`, `media`, `notificatio
 
 - **It reads GitHub, not this folder.** Nothing reaches the cluster through Argo CD until `main` is pushed. Argo CD
   looks for new commits every 3 minutes ("Refresh" in the UI to look now).
-- **Read access** to this private repository: a fine-grained GitHub token (Repository access: only this repository;
-  Permissions: Contents read-only). Store it in the cluster yourself, never in Git:
+- **Read access** to this private repository: a read-only SSH deploy key (GitHub → repository Settings → Deploy keys,
+  "Allow write access" off). Argo CD reads the repository as `git@github.com:markok3/peer-2-peer-car-sharing-gitops.git`.
+  The private key exists only in the cluster's Secret, never in Git or on disk. To make a new one (another cluster, or
+  to replace it), generate it straight into the Secret and add the printed public key as a deploy key:
 
   ```bash
-  kubectl -n argocd create secret generic repo-carsharing-gitops \
-    --from-literal=type=git \
-    --from-literal=url=https://github.com/markok3/peer-2-peer-car-sharing-gitops.git \
-    --from-literal=username=markok3 --from-literal=password=<the token>
-  kubectl -n argocd label secret repo-carsharing-gitops argocd.argoproj.io/secret-type=repository
+  ssh-keygen -q -t ed25519 -N "" -C argocd-carsharing -f /tmp/argocd-key
+  kubectl -n argocd create secret generic repo-carsharing-gitops --from-literal=type=git     --from-literal=url=git@github.com:markok3/peer-2-peer-car-sharing-gitops.git     --from-file=sshPrivateKey=/tmp/argocd-key --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n argocd label secret repo-carsharing-gitops argocd.argoproj.io/secret-type=repository --overwrite
+  rm /tmp/argocd-key; cat /tmp/argocd-key.pub
   ```
 - **Sync is manual for now** (`autoSync: false` in `argocd/apps/values.yaml`): an Application whose Git version differs
   from the cluster shows OutOfSync with the diff, and changes the cluster only when you press Sync. Once everything is
