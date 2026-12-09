@@ -1,12 +1,20 @@
 #!/bin/sh
-# Writes deploy/k8s/local-secrets/<chart>.yaml (ignored by Git) from the repository's .env.local, so a local cluster uses
+# Writes local-secrets/<chart>.yaml (ignored by Git) from the backend repository's .env.local, so a local cluster uses
 # the same providers and test keys as Compose: Stripe for Trips (payments and payouts), Twilio for Notifications (texts)
 # and Accounts (phone codes). local-cluster.sh passes each file to its chart. A key that is not set in .env.local is left
 # out and the service keeps its default (fake providers). Production uses existingSecret instead.
-#   deploy/k8s/local-secrets.sh [path/to/.env.local]
+# With --apply (step 12 v4) the same keys also go into the Secrets "<chart>-local" in the cluster (kubectl, namespace
+# $NAMESPACE, default carsharing), which every deployable reads last (charts/carsharing-common). Helm and Argo CD never
+# own those Secrets, so a sync from Git keeps your keys; restart the deployments afterwards to pick them up.
+#   scripts/local-secrets.sh [--apply] [path/to/.env.local]
+# The default .env.local is the backend's: $BACKEND_DIR/.env.local (BACKEND_DIR default ../peer-2-peer-car-sharing).
 set -eu
-cd "$(dirname "$0")"
-ENV_FILE=${1:-../../.env.local}
+cd "$(dirname "$0")/.."
+BACKEND_DIR=${BACKEND_DIR:-$(pwd)/../peer-2-peer-car-sharing}
+APPLY=false
+if [ "${1:-}" = "--apply" ]; then APPLY=true; shift; fi
+NS=${NAMESPACE:-carsharing}
+ENV_FILE=${1:-$BACKEND_DIR/.env.local}
 [ -f "$ENV_FILE" ] || { echo "no $ENV_FILE: nothing to do (the services use their fake providers)"; exit 0; }
 mkdir -p local-secrets
 
@@ -22,6 +30,12 @@ write() {
   echo "secrets:" >> "$out"
   for k in $secretkeys; do v=$(value "$k"); [ -n "$v" ] && printf '  %s: "%s"\n' "$k" "$v" >> "$out"; done
   echo "$out: $(grep -c '^  ' "$out") values"
+  if [ "$APPLY" = true ]; then
+    set --
+    for k in $envkeys $secretkeys; do v=$(value "$k"); [ -n "$v" ] && set -- "$@" "--from-literal=$k=$v"; done
+    kubectl -n "$NS" create secret generic "$chart-local" "$@" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    echo "secret $NS/$chart-local: $# keys"
+  fi
 }
 
 write trips "PAYMENTS_GATEWAY BALANCES_PAYOUT_COUNTRY" \

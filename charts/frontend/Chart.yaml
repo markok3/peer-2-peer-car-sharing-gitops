@@ -1,0 +1,11 @@
+apiVersion: v2
+name: frontend
+description: "The web app (Next.js, image carsharing/frontend built from the frontend repo's Dockerfile). The Ingress sends it every path the gateway, Keycloak and S3 don't take. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.1.0"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

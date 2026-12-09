@@ -1,0 +1,11 @@
+apiVersion: v2
+name: trips
+description: "The Trips service (migration step 11, the monolith until then): Booking, Payments, Trip inspections, Damage claims, Balances. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

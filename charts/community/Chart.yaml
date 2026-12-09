@@ -1,6 +1,6 @@
 apiVersion: v2
 name: community
-description: "The community service (migration step 6): Messaging (STOMP over /ws) and Reviews. Install with deploy/k8s/values-local.yaml (or values-prod.yaml)."
+description: "The community service (migration step 6): Messaging (STOMP over /ws) and Reviews. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
 type: application
 version: 0.2.0
 appVersion: "0.0.1-SNAPSHOT"

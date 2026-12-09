@@ -1,4 +1,4 @@
-# Defaults for a local cluster. deploy/k8s/values-local.yaml (shared by every chart) sets the global part.
+# Defaults for a local cluster. environments/local/values.yaml (shared by every chart) sets the global part.
 global:
   configMapName: carsharing-config
   secretName: carsharing-secrets
@@ -6,7 +6,7 @@ global:
   imagePullPolicy: IfNotPresent
   # The app's one public address, the Ingress (the web app, /api, /ws, /auth, images). Everything else follows from it:
   # Keycloak's public URL and the tokens' issuer (<appPublicUrl>/auth), the login theme's links, CORS, image URLs.
-  # Locally the Ingress of the k3s cluster in deploy/k8s/README.md; a real domain in production.
+  # Locally the Ingress of the k3s cluster in README.md; a real domain in production.
   appPublicUrl: http://localhost:8070
   # Only when images come from somewhere else (a CDN in production); empty: the Ingress serves the bucket.
   s3PublicUrl: ""
@@ -27,7 +27,7 @@ config:
 secrets: {}
 
 ingress:
-  frontend: true                 # every path the others don't take goes to the web app (deploy/k8s/frontend)
+  frontend: true                 # every path the others don't take goes to the web app (charts/frontend)
   enabled: true
   className: ""                 # the cluster's default (Traefik in k3s, ingress-nginx elsewhere)
   host: ""                      # any host
@@ -63,7 +63,7 @@ keycloak:
   image: quay.io/keycloak/keycloak:26.8
   adminUser: admin
   adminPassword: admin
-  # ConfigMap with the realm files, made from deploy/compose/keycloak/realms by deploy/k8s/local-cluster.sh
+  # ConfigMap with the realm files, made from the backend's deploy/compose/keycloak/realms by scripts/local-cluster.sh
   realmsConfigMap: keycloak-realms
   # Local cluster only: path on the node of the login theme jar (../peer-2-peer-car-sharing-frontend/keycloak-theme/
   # dist_keycloak/carsharing-keycloak-theme.jar, copied there). Empty: Keycloak's own pages.

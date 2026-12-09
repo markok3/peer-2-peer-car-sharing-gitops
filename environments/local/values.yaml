@@ -1,5 +1,5 @@
-# One values file per environment, passed to every chart (-f deploy/k8s/values-local.yaml): Helm hands "global" to
-# each chart, so the platform and the deployables agree on names and addresses. Production gets values-prod.yaml
+# One values file per environment, passed to every chart (-f environments/local/values.yaml): Helm hands "global" to
+# each chart, so the platform and the deployables agree on names and addresses. Production gets environments/prod/values.yaml
 # (images from a registry, the infrastructure switched off in favour of operators and managed services, D15).
 global:
   configMapName: carsharing-config
@@ -8,9 +8,9 @@ global:
   imagePullPolicy: IfNotPresent      # images built locally with ./mvnw -DskipTests package jib:dockerBuild
   # The app's one public address, the Ingress (the web app, /api, /ws, /auth, images). Everything else follows from it:
   # Keycloak's public URL and the tokens' issuer (<appPublicUrl>/auth), the login theme's links, CORS, image URLs.
-  # Locally the Ingress of the k3s cluster in deploy/k8s/README.md; a real domain in production.
+  # Locally the Ingress of the k3s cluster in README.md; a real domain in production.
   appPublicUrl: http://localhost:8070
-  # The staff console's own address (deploy/k8s/staff): its own host on the same Ingress, so its login cookies stay
+  # The staff console's own address (charts/staff): its own host on the same Ingress, so its login cookies stay
   # apart from the web app's. Decides its Ingress host, its Keycloak redirect (realm staff) and the staff links in
   # emails. *.localhost reaches this machine in Chrome, Edge and Firefox without a hosts entry.
   staffPublicUrl: http://staff.localhost:8070

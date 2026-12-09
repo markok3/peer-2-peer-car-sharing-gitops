@@ -1,0 +1,11 @@
+apiVersion: v2
+name: support
+description: "The support service (migration step 7): support cases and the staff audit log; asks Listing over /internal. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
+type: application
+version: 0.2.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.2.0
+    repository: "file://../carsharing-common"

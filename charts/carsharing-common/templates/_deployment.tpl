@@ -3,14 +3,14 @@ A Spring Boot deployable. Its configuration comes from three places, later ones 
   1. the platform's shared ConfigMap and Secret (global.configMapName, global.secretName): where Postgres, Kafka,
      Keycloak, S3 and the OTLP collector are;
   2. the deployable's own Secret (.Values.secrets or .Values.existingSecret, _secret.tpl): database user, client
-     secrets, provider keys (step 12);
+     secrets, provider keys (step 12), then the optional "<name>-local" Secret (your keys on a local cluster, v4);
   3. .Values.env: this deployable's own settings (port, database name, the other services' URLs);
   nothing else: no Config Server (D14).
 Probes are Spring Boot's actuator health groups (management.endpoint.health.probes.enabled=true).
 */}}
 {{- define "carsharing.deployment" -}}
 {{- if not .Values.global }}
-{{- fail (printf "%s: .Values.global is not set. Install it with the environment's values file (deploy/k8s/values-local.yaml)." .Chart.Name) }}
+{{- fail (printf "%s: .Values.global is not set. Install it with the environment's values file (environments/local/values.yaml)." .Chart.Name) }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -53,6 +53,11 @@ spec:
             - secretRef:
                 name: {{ include "carsharing.secretName" . }}
             {{- end }}
+            # Your own provider keys and switches on a local cluster (step 12 v4): written by
+            # `scripts/local-secrets.sh --apply` with kubectl, never by Helm or Argo CD, so a sync from Git keeps them.
+            - secretRef:
+                name: {{ .Values.name }}-local
+                optional: true
           env:
             - name: SERVER_PORT
               value: {{ .Values.containerPort | quote }}

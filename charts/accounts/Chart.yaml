@@ -1,6 +1,6 @@
 apiVersion: v2
 name: accounts
-description: "The accounts service (migration step 10): renter and host accounts and their Keycloak logins. Install with deploy/k8s/values-local.yaml (or values-prod.yaml)."
+description: "The accounts service (migration step 10): renter and host accounts and their Keycloak logins. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
 type: application
 version: 0.2.0
 appVersion: "0.0.1-SNAPSHOT"
