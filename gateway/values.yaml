@@ -1,0 +1,23 @@
+# The gateway: the only deployable the Ingress sends traffic to (/api, /ws). Shared settings (Keycloak, OTLP,
+# CORS) come from the platform's ConfigMap; here only what is the gateway's own.
+name: gateway
+replicaCount: 1
+
+image:
+  repository: carsharing/gateway
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8080
+
+env:
+  MONOLITH_URL: http://monolith:8081
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+startupProbe:
+  failureThreshold: 30          # x 5 s

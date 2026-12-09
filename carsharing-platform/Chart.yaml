@@ -1,0 +1,9 @@
+apiVersion: v2
+name: carsharing-platform
+description: >-
+  What the deployables run on (migration step 2, D12): the shared ConfigMap and Secret every deployable reads,
+  the Ingress, and for a local cluster Postgres, Kafka, Keycloak, S3Mock, smtp4dev and Grafana LGTM. In production
+  each infrastructure piece is switched off here and comes from an operator or a managed service (D15).
+type: application
+version: 0.1.0
+appVersion: "0.0.1-SNAPSHOT"

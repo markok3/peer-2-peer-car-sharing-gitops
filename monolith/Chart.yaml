@@ -1,0 +1,11 @@
+apiVersion: v2
+name: monolith
+description: The monolith deployable (migration step 2). Install with deploy/k8s/values-local.yaml (or values-prod.yaml).
+type: application
+version: 0.1.0
+appVersion: "0.0.1-SNAPSHOT"
+
+dependencies:
+  - name: carsharing-common
+    version: 0.1.0
+    repository: "file://../carsharing-common"

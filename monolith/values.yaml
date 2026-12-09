@@ -1,0 +1,25 @@
+# The modular monolith (later the Trips service). One replica and Recreate until its in-memory pieces (STOMP broker,
+# presence, realtime tickets, throttles) and its scheduled jobs are safe with two (ShedLock in step 3, Redis per D5).
+name: monolith
+replicaCount: 1
+strategy:
+  type: Recreate
+
+image:
+  repository: carsharing/monolith
+  tag: ""                       # empty: global.imageTag
+
+containerPort: 8081
+
+env:
+  DB_NAME: carsharing
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+startupProbe:
+  failureThreshold: 60          # x 5 s: Flyway on an empty database takes a while

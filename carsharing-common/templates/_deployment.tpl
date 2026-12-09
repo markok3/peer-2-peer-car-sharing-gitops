@@ -1,0 +1,73 @@
+{{/*
+A Spring Boot deployable. Its configuration comes from three places, later ones winning:
+  1. the platform's shared ConfigMap and Secret (global.configMapName, global.secretName): where Postgres, Kafka,
+     Keycloak, S3 and the OTLP collector are;
+  2. .Values.env: this deployable's own settings (port, database name, routes);
+  3. nothing else: no Config Server (D14).
+Probes are Spring Boot's actuator health groups (management.endpoint.health.probes.enabled=true).
+*/}}
+{{- define "carsharing.deployment" -}}
+{{- if not .Values.global }}
+{{- fail (printf "%s: .Values.global is not set. Install it with the environment's values file (deploy/k8s/values-local.yaml)." .Chart.Name) }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "carsharing.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  {{- with .Values.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "carsharing.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "carsharing.labels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: {{ .Values.name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy | default .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.global.configMapName }}
+            - secretRef:
+                name: {{ .Values.global.secretName }}
+                optional: true
+          env:
+            - name: SERVER_PORT
+              value: {{ .Values.containerPort | quote }}
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75"
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            failureThreshold: {{ .Values.startupProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 15
+{{- end -}}

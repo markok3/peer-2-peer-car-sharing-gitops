@@ -1,0 +1,69 @@
+# Defaults for a local cluster. deploy/k8s/values-local.yaml (shared by every chart) sets the global part.
+global:
+  configMapName: carsharing-config
+  secretName: carsharing-secrets
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+  # Where the browser (and so the tokens' iss) reaches Keycloak: through the Ingress, under /auth.
+  keycloakPublicUrl: http://localhost/auth
+  corsAllowedOrigins: http://localhost:3000
+  s3PublicUrl: http://localhost          # the Ingress serves the bucket
+  environment: local
+
+# Shared configuration of every deployable (rendered into the ConfigMap, read with envFrom).
+config:
+  DB_HOST: postgres
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+  MAIL_HOST: smtp4dev
+  MAIL_PORT: "25"
+  MEDIA_S3_ENDPOINT: http://s3mock:9090
+
+# Local development secrets only (the same as deploy/compose and the realm files). Production gets its own Secret.
+secrets:
+  DB_USER: carsharing_app
+  DB_PASSWORD: carsharing
+  KEYCLOAK_RENTERS_API_ADMIN_SECRET: renters-api-admin-dev-secret
+  KEYCLOAK_HOSTS_API_ADMIN_SECRET: hosts-api-admin-dev-secret
+
+ingress:
+  enabled: true
+  className: ""                 # the cluster's default (Traefik in k3s, ingress-nginx elsewhere)
+  host: ""                      # any host
+
+postgres:
+  enabled: true
+  image: postgres:18-alpine
+  storage: 2Gi
+  adminPassword: postgres
+  keycloakDb: keycloak
+  keycloakUser: keycloak
+  keycloakPassword: keycloak
+
+kafka:
+  enabled: true
+  image: apache/kafka:4.4.0
+  clusterId: Y2Fyc2hhcmluZy1rYWZrYQ
+  storage: 2Gi
+  heap: "-Xms256m -Xmx256m"
+
+keycloak:
+  enabled: true
+  image: quay.io/keycloak/keycloak:26.8
+  adminUser: admin
+  adminPassword: admin
+  # ConfigMap with the realm files, made from deploy/compose/keycloak/realms by deploy/k8s/local-cluster.sh
+  realmsConfigMap: keycloak-realms
+
+s3mock:
+  enabled: true
+  image: adobe/s3mock:5.2.3
+  bucket: carsharing-media
+
+smtp4dev:
+  enabled: true
+  image: rnwood/smtp4dev:v3
+
+otelLgtm:
+  enabled: false                # about 1 GB of memory; turn on to see traces in a local cluster
+  image: grafana/otel-lgtm:0.42.0

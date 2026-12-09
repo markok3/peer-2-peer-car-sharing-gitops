@@ -1,0 +1,12 @@
+# One values file per environment, passed to every chart (-f deploy/k8s/values-local.yaml): Helm hands "global" to
+# each chart, so the platform and the deployables agree on names and addresses. Production gets values-prod.yaml
+# (images from a registry, the infrastructure switched off in favour of operators and managed services, D15).
+global:
+  configMapName: carsharing-config
+  secretName: carsharing-secrets
+  imageTag: latest
+  imagePullPolicy: IfNotPresent      # images built locally with ./mvnw -DskipTests package jib:dockerBuild
+  keycloakPublicUrl: http://localhost/auth
+  corsAllowedOrigins: http://localhost:3000
+  s3PublicUrl: http://localhost          # the Ingress serves the bucket
+  environment: local

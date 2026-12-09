@@ -1,0 +1,51 @@
+{{- if .Values.ingress.enabled }}
+# The only way in (plan v1, step 2): /api and /ws to the gateway, /auth to Keycloak. Swagger and actuator are not
+# exposed; /internal does not exist outside the cluster. Locally the S3Mock bucket is served under /<bucket> too
+# (path-style), so browsers upload with presigned URLs and load public images through the same address.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: carsharing
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - {{- with .Values.ingress.host }}
+      host: {{ . }}
+      {{- end }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8080
+          - path: /ws
+            pathType: Prefix
+            backend:
+              service:
+                name: gateway
+                port:
+                  number: 8080
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: keycloak
+                port:
+                  number: 8080
+          {{- if .Values.s3mock.enabled }}
+          - path: /{{ .Values.s3mock.bucket }}
+            pathType: Prefix
+            backend:
+              service:
+                name: s3mock
+                port:
+                  number: 9090
+          {{- end }}
+{{- end }}
