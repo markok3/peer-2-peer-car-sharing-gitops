@@ -83,6 +83,6 @@ The same picture with a real domain as `global.appPublicUrl`: TLS from cert-mana
 of the web app, the gateway and the busy services with an HPA, images from a CDN (`global.s3PublicUrl`), deploys from
 CI. Still to build (`docs/architecture/migration-step-12-kubernetes-v1.md`, "Production"): `values-prod.yaml` with the
 infrastructure switched off in favour of operators (Strimzi Kafka with three brokers, ACLs and `KafkaTopic` resources;
-CloudNativePG with backups), Secrets from Sealed Secrets or External Secrets, a Keycloak image with the login theme,
+CloudNativePG with backups), a managed or replicated Redis (`redis.enabled: false` and `config.REDIS_HOST`), Secrets from Sealed Secrets or External Secrets, a Keycloak image with the login theme,
 PodDisruptionBudgets, NetworkPolicies (only the Ingress reaches the gateway, `/internal` only from its callers) and
 Grafana dashboards (consumer lag, outbox backlog, p95 per route, circuit breakers).
