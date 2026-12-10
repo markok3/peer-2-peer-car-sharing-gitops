@@ -1,0 +1,13 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: keycloak-admin
+  namespace: carsharing
+spec:
+  encryptedData:
+    password: AgAoKMgapylbr2EtzBeyq1URJMV1yKSRqZK39Vd6yfRpPmJBlK8NG7w8yKLtBW5KsBgnCclVdi082JKUC67eOkgcCFgF1cZ3Xso0+LWwinFwSevosxqilG/BmDeap9vn2HX4UikHp0qO3ZulHUcIzzL94UQCVYWGrKiLSYd3QEhMG/Xzbd1E4TIrhuLbKHhxzz56Zdn8zorE5UlBwvsC0U1QTRhu13f07fsUHPQsVfootL6bsog8Rh2IHpKwXoYR+Ons1aE7H52yMW6s3/GjaCp92EUOjaqpPfTMmwrPxyzOUUUdK8jy7xyFSuwp5yc6LuR5Pf4R67hyHWeqw8Rdozpy5HWtWnX3CGJgJDNGAu7e8GhGZIjyHSEjWlvKfBxbVA4h5WoT2zBLG3qDc2SzJ95+A1SgASB88h59QsGmtZ6RnWWoNiWuCFSlahSkZPDaM/cIIVx/Br4erxpIuebH0o6NAVYkrAeTeTBSm/WJgOHsg9aHSSNKCpgQ+B1WesPTlHElzcIWhzHG1j1LOhZaYw0rmFLrQtXiDs03bPTx04VrhpVGRZ9t2njmFD6vK7IgUW0Edc+el5bUrmI5yv4YHfH/hfowCfZrzh0pWzh+hAbzoeFioTOY/2uSwLfogEjsnW1itGB/E80RnwsiTAZtBgRJHhSjlxoY16nNAkZMIAaVzgnLApsGJDWurkMexxJexD7u5ipX/f5iF80wj+P2MMFjgrEqrw==
+  template:
+    metadata:
+      name: keycloak-admin
+      namespace: carsharing
