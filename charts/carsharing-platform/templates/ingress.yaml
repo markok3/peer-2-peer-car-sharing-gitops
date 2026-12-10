@@ -10,9 +10,21 @@ metadata:
   name: carsharing
   labels:
     app.kubernetes.io/part-of: carsharing
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- with .Values.ingress.className }}
   ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls }}
+  # HTTPS (step 12 v9): cert-manager sees the cluster-issuer annotation and keeps a Let's Encrypt certificate for the
+  # host in the Secret carsharing-tls
+  tls:
+    - hosts:
+        - {{ required "ingress.host is required with ingress.tls" .Values.ingress.host | quote }}
+      secretName: carsharing-tls
   {{- end }}
   rules:
     - {{- with .Values.ingress.host }}

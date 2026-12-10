@@ -1,0 +1,89 @@
+# The GKE cluster (step 12 v9): the same app of apps as the local cluster, with this file on top of values.yaml
+# (argocd/root-app-gcp.yaml). Its own environment folder, no theme jar on a node, more than one pod of the busy
+# deployables, and the cluster add-ons the local k3s cluster has built in or doesn't need: Traefik (k3s ships it),
+# cert-manager with the Let's Encrypt issuer, Sealed Secrets and the sealed Secrets themselves.
+
+# The carsharing releases sync by themselves here: nothing is installed by hand first, and a push is the deploy.
+# Prune stays off (charts/_sync.tpl), so a file removed from Git never deletes a database.
+autoSync: true
+
+environmentValues: environments/gcp/values.yaml
+imageValues: environments/gcp/images.yaml
+appNamespace: carsharing
+
+apps:
+  - name: carsharing-platform
+  - name: trips
+    parameters:
+      - { name: autoscaling.enabled, value: "true" }
+      - { name: autoscaling.minReplicas, value: "2" }
+      - { name: autoscaling.maxReplicas, value: "3" }
+  - name: media
+  - name: notifications
+  - name: community
+  - name: support
+  - name: catalog
+  - name: accounts
+  - name: gateway
+    parameters:
+      - { name: autoscaling.enabled, value: "true" }
+      - { name: autoscaling.minReplicas, value: "2" }
+      - { name: autoscaling.maxReplicas, value: "4" }
+  - name: frontend
+    parameters:
+      - { name: replicaCount, value: "2" }
+      # AUTH_SECRET and the web clients' secrets: the SealedSecret frontend-gcp, not the chart's local values
+      - { name: existingSecret, value: frontend-gcp }
+  - name: staff
+    parameters:
+      - { name: existingSecret, value: staff-gcp }
+      - { name: ingress.className, value: traefik }
+      - { name: ingress.tls, value: "true" }
+      - { name: ingress.annotations.cert-manager\.io/cluster-issuer, value: letsencrypt }
+
+monitoring:
+  namespace: monitoring
+  kubePrometheusStack:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    version: 94.6.0
+    valueFile: environments/gcp/kube-prometheus-stack.yaml
+
+# Cluster add-ons (templates/applications.yaml, extraApplications). They sync by themselves.
+extraApplications:
+  # The way in: a LoadBalancer on the reserved static IP 35.241.232.189, HTTP redirected to HTTPS.
+  # (ingress-nginx was retired upstream in March 2026; Traefik is also what the local k3s cluster runs.)
+  - name: traefik
+    namespace: traefik
+    repoURL: https://traefik.github.io/charts
+    chart: traefik
+    version: 43.1.0
+    valueFile: environments/gcp/traefik.yaml
+    autoSync: true
+    serverSideApply: true
+  - name: cert-manager
+    namespace: cert-manager
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    version: v1.21.3
+    valueFile: environments/gcp/cert-manager.yaml
+    autoSync: true
+    serverSideApply: true
+  - name: sealed-secrets
+    namespace: kube-system
+    repoURL: https://bitnami.github.io/sealed-secrets
+    chart: sealed-secrets
+    version: 2.22.0
+    releaseName: sealed-secrets-controller    # kubeseal looks for this name by default
+    valueFile: environments/gcp/sealed-secrets.yaml
+    autoSync: true
+  # The Let's Encrypt ClusterIssuer (plain manifests)
+  - name: cluster-issuers
+    namespace: cert-manager
+    path: environments/gcp/cluster-issuers
+    autoSync: true
+  # Every Secret of the cluster, encrypted with the controller's key: only this cluster can open them
+  - name: sealed-secrets-carsharing
+    namespace: carsharing
+    path: environments/gcp/sealed-secrets
+    autoSync: true

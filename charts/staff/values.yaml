@@ -28,7 +28,10 @@ secrets:
 
 ingress:
   enabled: true
-  className: ""                 # the cluster's default (Traefik in k3s, ingress-nginx elsewhere)
+  className: ""                 # the cluster's default (Traefik in k3s and on GKE)
+  # HTTPS (step 12 v9, GKE): TLS for the host, certificate in staff-tls from cert-manager (annotations). Off locally.
+  tls: false
+  annotations: {}
 
 resources:
   requests:

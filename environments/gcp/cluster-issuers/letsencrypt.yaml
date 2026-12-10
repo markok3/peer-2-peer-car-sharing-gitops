@@ -1,0 +1,16 @@
+# Let's Encrypt for the GKE cluster's Ingresses (step 12 v9): HTTP-01 through Traefik, which reaches each nip.io name on
+# the static IP. nip.io is not on the Public Suffix List, so all its users share Let's Encrypt's limit of 50 certificates
+# a week: if an order is refused for that, use the same IP under sslip.io (global.appPublicUrl, ingress.host).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

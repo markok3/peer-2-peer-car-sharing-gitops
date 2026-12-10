@@ -1,0 +1,63 @@
+# Traefik on GKE (step 12 v9): the only way in, a LoadBalancer Service on the reserved regional static IP
+# carsharing-ingress (35.241.232.189), so the nip.io names never change. HTTP goes to HTTPS; the certificates are
+# cert-manager's (Ingress tls), so Traefik does no ACME of its own. It serves the Kubernetes Ingress resources of the
+# charts (ingressClassName traefik), like k3s's built-in Traefik locally.
+service:
+  type: LoadBalancer
+  spec:
+    loadBalancerIP: 35.241.232.189
+    # The client's address reaches Traefik (X-Forwarded-For), not a node's
+    externalTrafficPolicy: Local
+
+deployment:
+  replicas: 2
+
+# One per node where it can: a node drained for an upgrade never takes the way in down
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: traefik
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+ports:
+  web:
+    redirections:
+      entryPoint:
+        to: websecure
+        scheme: https
+        permanent: true
+  websecure:
+    http3:
+      enabled: false
+
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+
+providers:
+  kubernetesIngress:
+    # The Ingress status shows the static IP (cert-manager and Argo CD's health check read it)
+    publishedService:
+      enabled: true
+  kubernetesCRD:
+    enabled: true
+
+# Only the Ingress resources; no dashboard on the internet
+ingressRoute:
+  dashboard:
+    enabled: false
+
+logs:
+  access:
+    enabled: true
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits: { memory: 256Mi }

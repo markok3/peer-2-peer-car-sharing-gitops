@@ -10,9 +10,20 @@ metadata:
   name: {{ .Values.name }}
   labels:
     {{- include "carsharing.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- with .Values.ingress.className }}
   ingressClassName: {{ . }}
+  {{- end }}
+  {{- if .Values.ingress.tls }}
+  # HTTPS (step 12 v9): a Let's Encrypt certificate for this host from cert-manager (ingress.annotations), in <name>-tls
+  tls:
+    - hosts:
+        - {{ $host | quote }}
+      secretName: {{ .Values.name }}-tls
   {{- end }}
   rules:
     - host: {{ $host | quote }}
