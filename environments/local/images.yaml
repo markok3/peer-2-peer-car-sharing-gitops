@@ -10,7 +10,7 @@ global:
     trips: 1.1.0-e8c9dca
     media: 1.1.0-e8c9dca
     notifications: 1.1.0-e8c9dca
-    community: 1.1.0-e8c9dca
+    community: 1.1.1-59628e6
     support: 1.1.0-e8c9dca
     catalog: 1.1.0-e8c9dca
     accounts: 1.1.0-e8c9dca
