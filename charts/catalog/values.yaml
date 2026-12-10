@@ -4,8 +4,8 @@ name: catalog
 replicaCount: 1
 
 image:
-  repository: carsharing/catalog
-  tag: ""                       # empty: global.imageTag
+  repository: ghcr.io/markok3/carsharing-catalog
+  tag: ""                       # empty: global.imageTags.catalog (CI, environments/<env>/images.yaml), then global.imageTag
 
 containerPort: 8088
 

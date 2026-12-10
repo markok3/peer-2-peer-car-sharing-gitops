@@ -7,8 +7,8 @@ strategy:
   type: Recreate
 
 image:
-  repository: carsharing/accounts
-  tag: ""                       # empty: global.imageTag
+  repository: ghcr.io/markok3/carsharing-accounts
+  tag: ""                       # empty: global.imageTags.accounts (CI, environments/<env>/images.yaml), then global.imageTag
 
 containerPort: 8089
 

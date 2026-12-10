@@ -1,11 +1,11 @@
 apiVersion: v2
 name: staff
-description: "The staff console (Next.js, image carsharing/staff built from the staff repo's Dockerfile) on its own address, global.staffPublicUrl, with its own Ingress. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
+description: "The staff console (Next.js, image ghcr.io/markok3/carsharing-staff built from the staff repo's Dockerfile) on its own address, global.staffPublicUrl, with its own Ingress. Install with environments/local/values.yaml (or environments/prod/values.yaml)."
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
 
 dependencies:
   - name: carsharing-common
-    version: 0.2.0
+    version: 0.3.0
     repository: "file://../carsharing-common"

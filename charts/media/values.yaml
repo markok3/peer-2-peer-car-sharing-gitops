@@ -3,8 +3,8 @@ name: media
 replicaCount: 1
 
 image:
-  repository: carsharing/media
-  tag: ""                       # empty: global.imageTag
+  repository: ghcr.io/markok3/carsharing-media
+  tag: ""                       # empty: global.imageTags.media (CI, environments/<env>/images.yaml), then global.imageTag
 
 containerPort: 8082
 

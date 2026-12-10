@@ -4,8 +4,8 @@ name: notifications
 replicaCount: 1
 
 image:
-  repository: carsharing/notifications
-  tag: ""                       # empty: global.imageTag
+  repository: ghcr.io/markok3/carsharing-notifications
+  tag: ""                       # empty: global.imageTags.notifications (CI, environments/<env>/images.yaml), then global.imageTag
 
 containerPort: 8083
 

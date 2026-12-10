@@ -18,6 +18,9 @@ spec:
       releaseName: {{ .name }}
       valueFiles:
         - ../../{{ $.Values.environmentValues }}
+        {{- with $.Values.imageValues }}
+        - ../../{{ . }}
+        {{- end }}
       {{- with .parameters }}
       parameters:
         {{- toYaml . | nindent 8 }}

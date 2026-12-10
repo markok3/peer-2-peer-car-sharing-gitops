@@ -4,8 +4,15 @@
 global:
   configMapName: carsharing-config
   secretName: carsharing-secrets
+  # Images come from GitHub Container Registry (ghcr.io/markok3/carsharing-<name>, private), each deployable's tag from
+  # environments/local/images.yaml (written by CI, step 12 v7). imageTag is only the fallback for a deployable that
+  # has no tag there yet: an image imported into the node by hand under the same name (README, "Without the registry").
   imageTag: latest
-  imagePullPolicy: IfNotPresent      # images built locally with ./mvnw -DskipTests package jib:dockerBuild
+  imagePullPolicy: IfNotPresent      # every CI tag is new (<version>-<short commit>), so a pod never runs a stale one
+  # The login to the registry: a docker-registry Secret made by scripts/local-secrets.sh --apply from GHCR_USERNAME
+  # and GHCR_PULL_TOKEN in the backend's .env.local (a token that can only read packages). Never in Git.
+  imagePullSecrets:
+    - name: ghcr-pull
   # The app's one public address, the Ingress (the web app, /api, /ws, /auth, images). Everything else follows from it:
   # Keycloak's public URL and the tokens' issuer (<appPublicUrl>/auth), the login theme's links, CORS, image URLs.
   # Locally the Ingress of the k3s cluster in README.md; a real domain in production.

@@ -1,0 +1,8 @@
+# The image tag of each deployable in this environment (step 12 v7). Written by CI: when a release of a code
+# repository builds an image (ghcr.io/markok3/carsharing-<name>:<version>-<short commit>), its workflow commits the
+# tag here with yq (.github/scripts/bump-gitops.sh there), and Argo CD deploys it. Change a tag by hand only to roll
+# back: put back an earlier tag (the registry keeps them all) and push.
+# Passed to every carsharing chart after values.yaml (argocd/apps imageValues, scripts/local-cluster.sh); a deployable
+# without an entry falls back to global.imageTag (an image imported into the node by hand).
+global:
+  imageTags: {}
