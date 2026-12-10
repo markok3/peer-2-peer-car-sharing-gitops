@@ -32,6 +32,8 @@ environments/local/
   images.yaml             each deployable's image tag (global.imageTags.<name>), written by the code repositories' CI
   kube-prometheus-stack.yaml   Prometheus and Grafana (upstream chart), small
   argocd.yaml             Argo CD (upstream chart), small
+environments/gcp/          the GKE cluster on Google Cloud (step 12 v9, section "Google Cloud (GKE)"): values, images,
+                          Traefik, cert-manager, Sealed Secrets, the Let's Encrypt issuer and the sealed Secrets
 argocd/
   root-app.yaml           the root Application (app of apps)
   apps/                   one Application per release (values.yaml: repository, branch, autoSync)
@@ -215,6 +217,85 @@ Grafana has Tempo and Loki as data sources (`additionalDataSources` in `kube-pro
   line links back to its trace. The console still prints `[traceId-spanId]` on every line (`kubectl logs`).
 - Not traced on purpose: `/actuator/**` (Prometheus scrapes, probes) and Spring Security's filter spans.
 - otel-lgtm's own Grafana: `kubectl -n carsharing port-forward svc/otel-lgtm 3000` (no login), http://localhost:3000.
+
+## Google Cloud (GKE)
+
+Step 12 v9 (backend `docs/architecture/migration-step-12-kubernetes-v9-gke-on-google-cloud.md`): the same charts on a
+GKE Standard cluster, with HTTPS on nip.io names of a reserved IP until there is a domain.
+
+| What | Where |
+|---|---|
+| Google Cloud project | `p2p-carsharing-1213` (free trial credit) |
+| Cluster | `carsharing`, zone `europe-west1-b`, 2 × e2-standard-4 (autoscales 2 to 3); kubectl context `gke-carsharing` |
+| Web app | https://carsharing.35-241-232-189.nip.io (Keycloak under `/auth`) |
+| Staff console | https://staff.35-241-232-189.nip.io |
+| Static IP | `carsharing-ingress`, 35.241.232.189, on Traefik's LoadBalancer Service |
+| Photos | bucket `gs://p2p-carsharing-1213-media` through its S3 API (HMAC key of the service account `carsharing-media`); `public/` readable by anyone |
+| Keycloak image | `europe-west1-docker.pkg.dev/p2p-carsharing-1213/carsharing/carsharing-keycloak` (`images/keycloak/`: Keycloak + the login theme) |
+| Argo CD | root Application `argocd/root-app-gcp.yaml` (`argocd/apps` with `values-gcp.yaml`), not public |
+
+**Always name the context** (`--context=gke-carsharing`): the kubeconfig has no current context on purpose, so a
+command meant for the local cluster never reaches the cloud one. gcloud, kubectl's GKE plugin and Docker's credential
+helper need the Cloud SDK's `bin` on `PATH`; the commands below assume `gcloud config set project p2p-carsharing-1213`.
+
+What `values-gcp.yaml` adds to the local apps: 2 replicas of the web app, an HPA on the gateway (2 to 4) and Trips
+(2 to 3, ShedLock keeps its jobs single), pods spread over the nodes (`global.topologySpread`), PodDisruptionBudgets
+(`carsharing-common` 0.5.0), TLS on both Ingresses, and five more Applications: Traefik (ingress-nginx is retired),
+cert-manager, Sealed Secrets, `cluster-issuers` (Let's Encrypt over HTTP-01) and `sealed-secrets-carsharing`.
+
+**Reaching Argo CD and Grafana** (no public address):
+
+```sh
+kubectl --context=gke-carsharing -n argocd port-forward svc/argocd-server 8080:80            # http://localhost:8080
+kubectl --context=gke-carsharing -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+kubectl --context=gke-carsharing -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80   # http://localhost:3000
+kubectl --context=gke-carsharing -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
+**Secrets.** Every Secret is a SealedSecret in `environments/gcp/sealed-secrets/`, made by
+`scripts/gcp-seal-secrets.sh` from the backend's `.env.local` (the `GCP_*` values: the bucket's HMAC key, the
+web apps' `AUTH_SECRET`s, Keycloak's admin password, the cloud Stripe webhooks' signing secrets; plus the provider
+keys the local cluster uses). To change one: edit `.env.local`, run the script, commit the changed files, Argo CD
+applies them:
+
+```sh
+PATH="<Cloud SDK>/bin:$PATH" KUBESEAL=<path to kubeseal> sh scripts/gcp-seal-secrets.sh
+```
+
+Only the controller in the cluster can open them. **Keep a copy of its key outside Git** (made once, in
+`~/.kube/gke-carsharing-sealed-secrets-key.yaml`): a new cluster that gets it (`kubectl apply -f` before Argo CD
+installs the controller) opens the same files; without it, seal everything again.
+
+**Building it again from nothing** (what step 12 v9 did, in order):
+
+1. Project, billing, APIs `container`, `compute`, `storage`, `artifactregistry`; the static IP; the cluster
+   (`gcloud container clusters create carsharing --zone europe-west1-b --machine-type e2-standard-4 --num-nodes 2
+   --enable-autoscaling --min-nodes 2 --max-nodes 3 --disk-type pd-balanced --disk-size 50`); the Artifact Registry
+   repository and the Keycloak image; the bucket (CORS for both hosts, uploads/ deleted after a day, `public/` for
+   `allUsers`) and its service account with an HMAC key.
+2. `helm upgrade --install argocd argo/argo-cd --version 10.20.6 -n argocd --create-namespace -f environments/gcp/argocd.yaml`,
+   then the repository Secret `argocd/repo-carsharing-gitops` (section "Argo CD").
+3. Namespaces `carsharing` (with the ConfigMap `keycloak-realms` from the backend's `deploy/compose/keycloak/realms`)
+   and `monitoring` (Secret `grafana-admin`), then `kubectl apply -f argocd/root-app-gcp.yaml`.
+4. Once the Sealed Secrets controller runs: restore its key (above) or run `scripts/gcp-seal-secrets.sh` and push.
+5. Stripe test mode: a webhook endpoint for `/api/v1/webhooks/payments` and an event destination (thin events) for
+   `/api/v1/webhooks/payout-accounts` on the new host; their signing secrets go into `.env.local` and get sealed.
+6. Change the staff realm's default admin password (it is public now).
+
+**Costs and switching it off.** About 250 USD a month while it runs (two e2-standard-4 nodes are most of it; the
+zonal cluster's fee is covered by the free tier). To stop paying for the nodes, keep the cluster and its data and
+scale the node pool to 0, and back:
+
+```sh
+gcloud container clusters update carsharing --zone europe-west1-b --no-enable-autoscaling --node-pool default-pool
+gcloud container clusters resize carsharing --zone europe-west1-b --node-pool default-pool --num-nodes 0
+gcloud container clusters resize carsharing --zone europe-west1-b --node-pool default-pool --num-nodes 2
+gcloud container clusters update carsharing --zone europe-west1-b --enable-autoscaling --min-nodes 2 --max-nodes 3 --node-pool default-pool
+```
+
+The disks (about 12 USD a month), the IP and the load balancer (about 20 USD) are still billed while the nodes are
+at 0. Not done yet: CI writing `environments/gcp/images.yaml` (it copies the local tags by hand), a real domain,
+Cloud SQL or operators instead of the in-cluster Postgres and Kafka, backups.
 
 ## Production (not built yet)
 
