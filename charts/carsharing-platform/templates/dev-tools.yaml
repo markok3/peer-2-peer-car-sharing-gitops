@@ -112,6 +112,20 @@ spec:
 {{- end }}
 {{- if .Values.otelLgtm.enabled }}
 ---
+# Tempo's traces and Loki's logs on a volume (step 12 v8): without one every restart of the pod loses them.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: otel-lgtm-data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.otelLgtm.storage }}
+---
+# OTLP in from the deployables (4317 gRPC, 4318 HTTP); Tempo (3200) and Loki (3100) out to the cluster's Grafana
+# (environments/local/kube-prometheus-stack.yaml, data sources). Its own Grafana (3000) stays reachable with
+# kubectl port-forward only.
 apiVersion: v1
 kind: Service
 metadata:
@@ -126,6 +140,10 @@ spec:
       port: 4317
     - name: otlp-http
       port: 4318
+    - name: tempo
+      port: 3200
+    - name: loki
+      port: 3100
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -136,6 +154,8 @@ metadata:
     app.kubernetes.io/part-of: carsharing
 spec:
   replicas: 1
+  strategy:
+    type: Recreate              # one pod at a time on the volume
   selector:
     matchLabels:
       app: otel-lgtm
@@ -151,8 +171,20 @@ spec:
             - containerPort: 3000
             - containerPort: 4317
             - containerPort: 4318
+            - containerPort: 3200
+            - containerPort: 3100
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          # The collector accepts OTLP once it listens; Tempo and Loki come up a few seconds later
+          readinessProbe:
+            tcpSocket:
+              port: 4318
+            periodSeconds: 10
           resources:
-            requests:
-              cpu: 100m
-              memory: 512Mi
+            {{- toYaml .Values.otelLgtm.resources | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: otel-lgtm-data
 {{- end }}

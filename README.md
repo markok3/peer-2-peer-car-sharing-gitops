@@ -20,7 +20,7 @@ charts/
                           Secret and the optional <name>-local Secret), Service, Secret, labels
   carsharing-platform/    shared ConfigMap + Secret, Ingress, and for a local cluster Postgres (one database and user per
                           service), Kafka (KRaft), Keycloak (renters, hosts, staff and services realms; the login theme),
-                          Redis, S3Mock (on a volume), smtp4dev, Grafana LGTM (off)
+                          Redis, S3Mock (on a volume), smtp4dev, Grafana LGTM (traces and logs, on a volume)
   gateway/                a route per service (no catch-all)
   frontend/               the web app (image ghcr.io/markok3/carsharing-frontend, from the frontend repo's Dockerfile)
   staff/                  the staff console (ghcr.io/markok3/carsharing-staff, from the staff repo's Dockerfile), its own Ingress
@@ -201,6 +201,20 @@ scrapes of the control plane k3s runs inside one process. `charts/carsharing-mon
 
 Grafana's own "Kubernetes / Compute Resources" dashboards show each pod's memory and CPU (what `kubectl top` would,
 which needs the metrics-server this cluster runs without).
+
+## Traces and logs (Tempo and Loki)
+
+Every Spring deployable sends its traces and its log lines over OTLP to `otel-lgtm` (Grafana LGTM, in the platform
+chart, 3 GB volume) at `global.otel.tracesUrl` / `logsUrl`; a chart opts out with `otelEnabled: false`. The same
+Grafana has Tempo and Loki as data sources (`additionalDataSources` in `kube-prometheus-stack.yaml`):
+
+- **A request's trace:** every API answer carries `X-Trace-Id` (the gateway). Explore → Tempo → TraceQL
+  `{ trace:id = "<id>" }`, or Search by service (`gateway`, `trips`, ...). One booking is one trace: gateway → trips
+  (HTTP), trips → Kafka (producer spans) → notifications, community, support (consumer spans) and their listeners.
+- **Its logs:** "Logs for this span" on a span, or Explore → Loki `{service_name="trips"} | trace_id="<id>"`; a log
+  line links back to its trace. The console still prints `[traceId-spanId]` on every line (`kubectl logs`).
+- Not traced on purpose: `/actuator/**` (Prometheus scrapes, probes) and Spring Security's filter spans.
+- otel-lgtm's own Grafana: `kubectl -n carsharing port-forward svc/otel-lgtm 3000` (no login), http://localhost:3000.
 
 ## Production (not built yet)
 

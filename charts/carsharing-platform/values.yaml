@@ -11,6 +11,12 @@ global:
   # Only when images come from somewhere else (a CDN in production); empty: the Ingress serves the bucket.
   s3PublicUrl: ""
   environment: local
+  # Where every deployable sends its traces and logs over OTLP (step 12 v8, as the course's global OTLP URLs), rendered
+  # into the shared ConfigMap. Locally the collector in otelLgtm below; production points at its own collector.
+  otel:
+    enabled: true
+    tracesUrl: http://otel-lgtm:4318/v1/traces
+    logsUrl: http://otel-lgtm:4318/v1/logs
 
 # Shared configuration of every deployable (rendered into the ConfigMap, read with envFrom).
 config:
@@ -84,6 +90,16 @@ smtp4dev:
   enabled: true
   image: rnwood/smtp4dev:v3
 
+# Grafana's all-in-one OpenTelemetry backend (step 12 v8): the collector the services send OTLP to, Tempo (traces),
+# Loki (logs) and its own Prometheus and Grafana. We use only the collector, Tempo and Loki: the cluster's Grafana
+# (kube-prometheus-stack) has them as data sources, so metrics, traces and logs are in one place. About 700 MB.
 otelLgtm:
-  enabled: false                # about 1 GB of memory; turn on to see traces in a local cluster
+  enabled: true
   image: grafana/otel-lgtm:0.42.0
+  storage: 3Gi                  # Tempo's traces and Loki's logs survive a restart of the pod
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 1536Mi

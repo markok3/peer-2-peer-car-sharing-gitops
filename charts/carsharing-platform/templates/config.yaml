@@ -18,9 +18,12 @@ data:
   MEDIA_S3_PUBLIC_ENDPOINT: {{ $s3 | quote }}
   MEDIA_PUBLIC_BASE_URL: {{ printf "%s/%s" $s3 .Values.s3mock.bucket | quote }}
   DEPLOYMENT_ENVIRONMENT: {{ .Values.global.environment | quote }}
-  OTLP_EXPORT_ENABLED: {{ .Values.otelLgtm.enabled | quote }}
-  OTLP_TRACES_URL: "http://otel-lgtm:4318/v1/traces"
-  OTLP_LOGS_URL: "http://otel-lgtm:4318/v1/logs"
+  {{- with .Values.global.otel }}
+  # Traces and logs over OTLP (step 12 v8): on for every deployable unless its chart says otelEnabled: false
+  OTLP_EXPORT_ENABLED: {{ .enabled | quote }}
+  OTLP_TRACES_URL: {{ .tracesUrl | quote }}
+  OTLP_LOGS_URL: {{ .logsUrl | quote }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: Secret
