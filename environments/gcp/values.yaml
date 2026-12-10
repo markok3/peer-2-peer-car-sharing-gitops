@@ -49,6 +49,10 @@ ingress:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt
 
+kafka:
+  # The disk's root has lost+found, which Kafka refuses as a log directory
+  logDirSubPath: logs
+
 keycloak:
   # Keycloak with the login theme built in (keycloak/Dockerfile here, pushed to Artifact Registry): no jar on a node
   image: europe-west1-docker.pkg.dev/p2p-carsharing-1213/carsharing/carsharing-keycloak:26.8-theme1
