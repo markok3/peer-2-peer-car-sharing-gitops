@@ -30,6 +30,10 @@ spec:
       labels:
         app: kafka
     spec:
+      # The image runs as appuser (uid 1000). A cloud disk (GKE) is root's when it is new, so the volume is given to
+      # group 1000 (step 12 v9); k3s's local-path volumes were writable by anyone.
+      securityContext:
+        fsGroup: 1000
       containers:
         - name: kafka
           image: {{ .Values.kafka.image }}
