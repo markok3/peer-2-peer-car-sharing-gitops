@@ -23,7 +23,7 @@ mkdir -p local-secrets
 # --apply may run before local-cluster.sh (the registry login must exist before the first pod pulls)
 if [ "$APPLY" = true ]; then kubectl get namespace "$NS" >/dev/null 2>&1 || kubectl create namespace "$NS" >/dev/null; fi
 
-value() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | sed 's/^"//; s/"$//'; }
+value() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^"//; s/"$//'; }
 
 # chart, then "env" or "secrets" keys: env holds switches, secrets the keys
 write() {
