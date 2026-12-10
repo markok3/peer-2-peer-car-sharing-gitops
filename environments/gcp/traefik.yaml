@@ -3,8 +3,8 @@
 # cert-manager's (Ingress tls), so Traefik does no ACME of its own. It serves the Kubernetes Ingress resources of the
 # charts (ingressClassName traefik), like k3s's built-in Traefik locally.
 service:
-  type: LoadBalancer
   spec:
+    type: LoadBalancer
     loadBalancerIP: 35.241.232.189
     # The client's address reaches Traefik (X-Forwarded-For), not a node's
     externalTrafficPolicy: Local
@@ -27,11 +27,12 @@ podDisruptionBudget:
 
 ports:
   web:
-    redirections:
-      entryPoint:
-        to: websecure
-        scheme: https
-        permanent: true
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
   websecure:
     http3:
       enabled: false
@@ -54,9 +55,8 @@ ingressRoute:
   dashboard:
     enabled: false
 
-logs:
-  access:
-    enabled: true
+accessLog:
+  enabled: true
 
 resources:
   requests: { cpu: 50m, memory: 64Mi }
