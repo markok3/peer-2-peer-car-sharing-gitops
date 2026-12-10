@@ -5,8 +5,8 @@ name: trips
 replicaCount: 1
 
 image:
-  repository: carsharing/trips
-  tag: ""                       # empty: global.imageTag
+  repository: ghcr.io/markok3/carsharing-trips
+  tag: ""                       # empty: global.imageTags.trips (CI, environments/<env>/images.yaml), then global.imageTag
 
 containerPort: 8081
 

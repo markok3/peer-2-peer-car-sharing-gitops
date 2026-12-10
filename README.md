@@ -4,7 +4,10 @@ The Kubernetes setup of the car sharing app, as a GitOps repository: every Helm 
 web app, the staff console, the platform and the monitoring), the values of each environment and the Argo CD
 Applications that deploy them. Argo CD deploys `main` from GitHub. The code lives in three other repositories, which
 only build images: `peer-2-peer-car-sharing` (backend, Jib), `peer-2-peer-car-sharing-frontend` and
-`peer-2-peer-car-sharing-staff` (Dockerfiles), all checked out next to this one.
+`peer-2-peer-car-sharing-staff` (Dockerfiles), all checked out next to this one. Their CI (step 12 v7, backend
+`docs/architecture/migration-step-12-kubernetes-v7-ci-cd-release-please-and-ghcr.md`) pushes each released image to
+GitHub Container Registry (`ghcr.io/markok3/carsharing-<name>`) and commits its tag into
+`environments/local/images.yaml` here.
 
 History: the charts were written in the backend's `deploy/k8s` (migration step 2, then step 12: v1 charts, v2 the web
 app on one address, v3 the staff console) and split out with their history in step 12 v5. The design documents stay
@@ -19,13 +22,14 @@ charts/
                           service), Kafka (KRaft), Keycloak (renters, hosts, staff and services realms; the login theme),
                           Redis, S3Mock (on a volume), smtp4dev, Grafana LGTM (off)
   gateway/                a route per service (no catch-all)
-  frontend/               the web app (image carsharing/frontend, built from the frontend repo's Dockerfile)
-  staff/                  the staff console (image carsharing/staff, from the staff repo's Dockerfile), its own Ingress
+  frontend/               the web app (image ghcr.io/markok3/carsharing-frontend, from the frontend repo's Dockerfile)
+  staff/                  the staff console (ghcr.io/markok3/carsharing-staff, from the staff repo's Dockerfile), its own Ingress
   trips/                  Booking, Payments, Inspections, Damage claims, Balances (8081; the monolith until step 11)
   media/ notifications/ community/ support/ catalog/ accounts/      one chart per service (8082 ... 8089)
   carsharing-monitoring/  ServiceMonitors for the Spring deployables, the Kafka exporter, the Grafana dashboards
 environments/local/
   values.yaml             the environment's global values, passed to every carsharing chart
+  images.yaml             each deployable's image tag (global.imageTags.<name>), written by the code repositories' CI
   kube-prometheus-stack.yaml   Prometheus and Grafana (upstream chart), small
   argocd.yaml             Argo CD (upstream chart), small
 argocd/
@@ -82,33 +86,33 @@ Trips, Twilio for Notifications and Accounts) stay in the backend's `.env.local`
 - Without `--apply` it only writes `local-secrets/<chart>.yaml` (ignored by Git), which `local-cluster.sh` adds to that
   chart: the way before Argo CD.
 
-The web app's public keys (Maps, Stripe's publishable key) are built into its image from the frontend's `.env.local`
-(frontend README). Grafana's admin password and Argo CD's are generated in the cluster; the GitHub token Argo CD reads
+**The registry login** (step 12 v7): the images in GitHub Container Registry are private, so every deployable's pod
+names the Secret `ghcr-pull` (`global.imagePullSecrets`). `scripts/local-secrets.sh --apply` makes it from
+`GHCR_USERNAME` and `GHCR_PULL_TOKEN` in the backend's `.env.local`: a classic GitHub token (Settings → Developer
+settings → Personal access tokens → Tokens (classic)) with only `read:packages`. Like the provider keys it never goes
+through Helm, Argo CD or Git.
+
+The web app's public keys (Maps, Stripe's publishable key) are built into its image: by CI from the frontend
+repository's Actions variables, by hand from the frontend's `.env.local` (frontend README). Grafana's admin password and Argo CD's are generated in the cluster; the GitHub token Argo CD reads
 this repository with is a Secret you create (below). In production a chart gets `existingSecret` instead and nothing
 secret goes through Helm or Git.
 
 ## Local cluster
 
 ```bash
-# images, in the code repositories next to this one
-(cd ../peer-2-peer-car-sharing && ./mvnw -DskipTests package jib:dockerBuild)   # carsharing/<deployable>:latest
-(cd ../peer-2-peer-car-sharing-frontend && docker build -t carsharing/frontend \
-  $(grep -E '^NEXT_PUBLIC_(GOOGLE_MAPS_API_KEY|GOOGLE_MAPS_MAP_ID|STRIPE_PUBLISHABLE_KEY)=' .env.local | sed 's/^/--build-arg /') .)
-docker build -t carsharing/staff ../peer-2-peer-car-sharing-staff     # the staff console (STAFF=false leaves it out)
+# images: CI pushes them to ghcr.io at the tags in environments/local/images.yaml (the code repositories' Release
+# workflows; run each by hand once for the first images). Without the registry, see "Without the registry" below.
 # any local cluster; for example k3s in Docker, Ingress on http://localhost:8070. 11 GB: the app needs about 6.5 GB,
 # monitoring and Argo CD about 1.5 GB more (an 8 GB node was OOM-killing JVMs)
 docker run -d --name carsharing-k3s --privileged --memory 11g -p 6445:6443 -p 8070:80 \
   rancher/k3s:v1.34.1-k3s1 server --disable metrics-server
-docker save carsharing/gateway carsharing/trips carsharing/media carsharing/notifications carsharing/community \
-  carsharing/support carsharing/catalog carsharing/accounts carsharing/frontend carsharing/staff \
-  | docker exec -i carsharing-k3s ctr -n k8s.io images import -
 # the login theme (built in the frontend repo's keycloak-theme/), copied onto the node
 docker cp ../peer-2-peer-car-sharing-frontend/keycloak-theme/dist_keycloak/carsharing-keycloak-theme.jar \
   carsharing-k3s:/opt/carsharing/carsharing-keycloak-theme.jar
 docker exec carsharing-k3s chmod 644 /opt/carsharing/carsharing-keycloak-theme.jar
+scripts/local-secrets.sh --apply                                      # the registry login, Stripe and Twilio keys
 scripts/local-cluster.sh --set keycloak.themeJarHostPath=/opt/carsharing/carsharing-keycloak-theme.jar
 (cd ../peer-2-peer-car-sharing && scripts/seed-demo.sh http://localhost:8070 http://localhost:8070/auth)
-scripts/local-secrets.sh --apply                                      # then your Stripe and Twilio keys
 scripts/install-monitoring.sh                                         # Prometheus and Grafana
 scripts/install-argocd.sh                                             # Argo CD, from then on deploys from Git
 ```
@@ -125,9 +129,22 @@ can't parse). A later `helm upgrade` of the platform needs the same `--set keycl
 Keycloak restarts without the login theme (Argo CD passes it as a parameter). `k9s` with the cluster's kubeconfig
 shows the pods, logs and events.
 
-**A new image** (same tag `latest`) changes nothing in Git, so Argo CD doesn't roll it out: import it into the node
-and `kubectl -n carsharing rollout restart deploy/<name>`. Committing a versioned `global.imageTag` (or a chart's
-`image.tag`) here is the GitOps way; CI will do that in production.
+**A new image** comes from a release in a code repository: its CI pushes `<version>-<short sha>` to ghcr.io and
+commits that tag to `environments/local/images.yaml`; Argo CD shows the deployable OutOfSync until you Sync it. Roll
+back by putting an earlier tag back in that file. `git pull` before you push here: CI commits to `main` too.
+
+**Without the registry** (offline, or an image not released yet): build it under the registry's name with the tag
+`latest` and import it into the node; a deployable without an entry in `images.yaml` runs `global.imageTag` (`latest`).
+
+```bash
+(cd ../peer-2-peer-car-sharing && ./mvnw -DskipTests package jib:dockerBuild) && for n in gateway trips media \
+  notifications community support catalog accounts; do docker tag carsharing/$n ghcr.io/markok3/carsharing-$n; done
+(cd ../peer-2-peer-car-sharing-frontend && docker build -t ghcr.io/markok3/carsharing-frontend \
+  $(grep -E '^NEXT_PUBLIC_(GOOGLE_MAPS_API_KEY|GOOGLE_MAPS_MAP_ID|STRIPE_PUBLISHABLE_KEY)=' .env.local | sed 's/^/--build-arg /') .)
+docker build -t ghcr.io/markok3/carsharing-staff ../peer-2-peer-car-sharing-staff
+docker save $(for n in gateway trips media notifications community support catalog accounts frontend staff; do \
+  echo ghcr.io/markok3/carsharing-$n; done) | docker exec -i carsharing-k3s ctr -n k8s.io images import -
+```
 
 ## Argo CD
 
@@ -189,8 +206,8 @@ which needs the metrics-server this cluster runs without).
 
 The same picture with a real domain as `global.appPublicUrl` (and `global.staffPublicUrl`, behind an IP allow-list
 or VPN): TLS from cert-manager on the Ingress, several replicas
-of the web app, the gateway and the busy services with an HPA, images from a CDN (`global.s3PublicUrl`), deploys from
-CI committing image tags here. Still to build (backend `docs/architecture/migration-step-12-kubernetes-v1.md`, "Production"):
+of the web app, the gateway and the busy services with an HPA, images from a CDN (`global.s3PublicUrl`), its own `environments/prod/images.yaml`
+written by CI (step 12 v7 builds and deploys to local). Still to build (backend `docs/architecture/migration-step-12-kubernetes-v1.md`, "Production"):
 `environments/prod/` with the
 infrastructure switched off in favour of operators (Strimzi Kafka with three brokers, ACLs and `KafkaTopic` resources;
 CloudNativePG with backups), a managed or replicated Redis (`redis.enabled: false` and `config.REDIS_HOST`), Secrets from Sealed Secrets or External Secrets, a Keycloak image with the login theme,

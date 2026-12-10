@@ -17,9 +17,10 @@ spec:
     spec:
       # No <SERVICE>_PORT=tcp://... variables from Kubernetes: REDIS_PORT, KAFKA_PORT and the like are settings here.
       enableServiceLinks: false
+      {{- include "carsharing.imagePullSecrets" . | nindent 6 }}
       containers:
         - name: {{ .Values.name }}
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Values.global.imageTag }}"
+          image: {{ include "carsharing.image" . | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy | default .Values.global.imagePullPolicy }}
           ports:
             - name: http

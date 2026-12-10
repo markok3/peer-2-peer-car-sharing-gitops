@@ -6,6 +6,9 @@
 # With --apply (step 12 v4) the same keys also go into the Secrets "<chart>-local" in the cluster (kubectl, namespace
 # $NAMESPACE, default carsharing), which every deployable reads last (charts/carsharing-common). Helm and Argo CD never
 # own those Secrets, so a sync from Git keeps your keys; restart the deployments afterwards to pick them up.
+# --apply also makes the registry login "ghcr-pull" (step 12 v7, global.imagePullSecrets) from GHCR_USERNAME and
+# GHCR_PULL_TOKEN in the same .env.local: a GitHub token (classic) with only read:packages, so the cluster can pull
+# the private images from ghcr.io. Like the provider keys it never goes into Git or through Helm.
 #   scripts/local-secrets.sh [--apply] [path/to/.env.local]
 # The default .env.local is the backend's: $BACKEND_DIR/.env.local (BACKEND_DIR default ../peer-2-peer-car-sharing).
 set -eu
@@ -17,6 +20,8 @@ NS=${NAMESPACE:-carsharing}
 ENV_FILE=${1:-$BACKEND_DIR/.env.local}
 [ -f "$ENV_FILE" ] || { echo "no $ENV_FILE: nothing to do (the services use their fake providers)"; exit 0; }
 mkdir -p local-secrets
+# --apply may run before local-cluster.sh (the registry login must exist before the first pod pulls)
+if [ "$APPLY" = true ]; then kubectl get namespace "$NS" >/dev/null 2>&1 || kubectl create namespace "$NS" >/dev/null; fi
 
 value() { grep -E "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- | sed 's/^"//; s/"$//'; }
 
@@ -44,3 +49,16 @@ write notifications "NOTIFICATIONS_SMS_PROVIDER TWILIO_SMS_FROM TWILIO_MESSAGING
   "TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN"
 write accounts "PHONE_VERIFICATION_PROVIDER" \
   "TWILIO_ACCOUNT_SID TWILIO_AUTH_TOKEN TWILIO_VERIFY_SERVICE_SID"
+
+# The registry login (step 12 v7): only with --apply, since a Secret in the cluster is the only place it is needed
+if [ "$APPLY" = true ]; then
+  GHCR_USERNAME=$(value GHCR_USERNAME); GHCR_PULL_TOKEN=$(value GHCR_PULL_TOKEN)
+  if [ -n "$GHCR_USERNAME" ] && [ -n "$GHCR_PULL_TOKEN" ]; then
+    kubectl -n "$NS" create secret docker-registry ghcr-pull --docker-server=ghcr.io \
+      --docker-username="$GHCR_USERNAME" --docker-password="$GHCR_PULL_TOKEN" \
+      --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+    echo "secret $NS/ghcr-pull: the login to ghcr.io as $GHCR_USERNAME"
+  else
+    echo "no GHCR_USERNAME and GHCR_PULL_TOKEN in $ENV_FILE: no secret $NS/ghcr-pull (pods can't pull private images)"
+  fi
+fi

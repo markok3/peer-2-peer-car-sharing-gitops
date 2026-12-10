@@ -9,8 +9,10 @@ project: default
 # a database by itself.
 autoSync: false
 
-# The environment's values, passed to every carsharing chart (like local-cluster.sh does)
+# The environment's values, passed to every carsharing chart (like local-cluster.sh does), then its image tags, which
+# CI writes when it releases an image (step 12 v7)
 environmentValues: environments/local/values.yaml
+imageValues: environments/local/images.yaml
 appNamespace: carsharing
 
 # The carsharing releases, in charts/<name>
