@@ -24,8 +24,9 @@ server:
 
 controller:
   resources:
-    requests: { cpu: 100m, memory: 192Mi }
-    limits: { memory: 512Mi }
+    # 512 Mi was OOM-killed (5 times by 2026-12-10) while syncing kube-prometheus-stack, whose CRDs are large
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
 
 repoServer:
   resources:
