@@ -177,6 +177,10 @@ scrapes of the control plane k3s runs inside one process. `charts/carsharing-mon
     `Retry-After`), p95 per path, the routes' circuit breakers and fallbacks;
   - **Circuit breakers**: every Resilience4j breaker (gateway routes, catalog → trips, support → catalog, ...);
   - **Kafka**: lag per group and topic, messages in per topic, consumption per group.
+  - **Business** (step 12 v6): what each service counts from its own domain events (`carsharing_*` meters, backend
+    `BusinessMetrics`): bookings (requested, confirmed, cancelled by whom, completed, value), trip payments and
+    refunds, failed payments and disputes, security deposits, payouts, extra-km charges and disputes, damage claims
+    and their collection, accounts, listings, reviews, messages and support cases. Counters start at 0 with each pod.
 
 Grafana's own "Kubernetes / Compute Resources" dashboards show each pod's memory and CPU (what `kubectl top` would,
 which needs the metrics-server this cluster runs without).
