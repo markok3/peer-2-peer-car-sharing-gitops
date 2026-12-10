@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: ghcr-pull
+  namespace: carsharing
+spec:
+  encryptedData:
+    .dockerconfigjson: AgBNzvooBcwHyaqL8OZ68mZYfrxUFKoEsEAQZGBHIx5pOTaGZne7MJu2m7fqsv6eG0S3ka7K+11nYnjHTlQTBSYrpkFRkh+FMK9pBPIiIYBgjekAMRGu4GGkcG3rlpGzN4rOm6RjaTq0HnaUx83/QIPuNlYyQF2CIq8P07yF7p7hmADnqXFf3K6+RN//AbMLwiPHpkbkqvIqfUagrweqCeJ3YFgfrl4fEedBpGGYZCuRF4WNgcOGVvRhoYLJiQRhaApojz7NG3FVJDkRHdOKQfMCCSgQ/0csI1qru+rVH8fQu2pc3Ul5fhZBmKI8MiFN+wtXMH2lk6fjcHH/ni+N4XLKSYxxWcVJLBWTqpP/ow6SrfEMEurX0XEmU+x4xXSUtKcozV0wLzJG1/xTtsiGyL9qfhInTABVv5IpY/W7t2OnGGK+XCBn8mlK3PK/RX4TCSa2a7KKQLILtu9vNpTouCPolUZLlYSL/Y/LHra8ftMrCQGsWDbW89Z+xnnpVxto4QDMWLhAqWYsNEOjLQK7/v6u6TUhwjgroiL2nwdV+BS4x3EKJTHFr7OOzfwHTjekq2mTVPSEDJKgCQXOAVrRx4bhXXLL0wWO8mhZO9KANaASFL70DOmhbS01QxHYSwP36hNN/MEp9tba2CfZgC5g2ZYvGjEDk0AWSgTU3GeMznDKX62cfHCrfj9yZ8dtH3hdA69n701PcLazqrZGM7MfuhlaD+oyRcDWgK+RHC8WwdQfODGrXD78U3dROQxUrqi9n+YOeNv3lM1QPvE9qiS8+PFdQpju4rvWjCuGhAwy/uOU0krjql4kqYfUo/hlos9qD6g8OAWdCTMhx2YOiLTSdbc2fAZiHBF2DEqNFA9Y8HYayna0aLxbkG8gJby0Hj0KcQ/xao+ZBQdiISlH9IPzHRfukO8TwUiaS6rf+gY5
+  template:
+    metadata:
+      name: ghcr-pull
+      namespace: carsharing
+    type: kubernetes.io/dockerconfigjson
