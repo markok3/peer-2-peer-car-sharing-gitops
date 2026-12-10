@@ -4,12 +4,12 @@
 global:
   imageTags:
     gateway: 1.1.0-e8c9dca
-    trips: 1.1.0-e8c9dca
-    media: 1.1.0-e8c9dca
-    notifications: 1.1.0-e8c9dca
-    community: 1.1.1-59628e6
-    support: 1.1.0-e8c9dca
-    catalog: 1.1.0-e8c9dca
-    accounts: 1.1.0-e8c9dca
-    staff: 1.0.0-0d85260
-    frontend: 1.1.0-31c4738
+    trips: 1.2.0-6f9284d
+    media: 1.1.0-6f9284d
+    notifications: 1.2.0-6f9284d
+    community: 1.1.1-6f9284d
+    support: 1.1.0-6f9284d
+    catalog: 1.2.0-6f9284d
+    accounts: 1.1.0-6f9284d
+    staff: 1.1.0-a8f679c
+    frontend: 1.2.1-be8f647
