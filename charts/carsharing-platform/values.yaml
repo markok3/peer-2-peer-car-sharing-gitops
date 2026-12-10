@@ -37,6 +37,10 @@ ingress:
   enabled: true
   className: ""                 # the cluster's default (Traefik in k3s, ingress-nginx elsewhere)
   host: ""                      # any host
+  # HTTPS (step 12 v9, GKE): true adds TLS for host (needs host) with the certificate in the Secret carsharing-tls,
+  # which cert-manager keeps when annotations ask for it (cert-manager.io/cluster-issuer). false locally: plain HTTP.
+  tls: false
+  annotations: {}
 
 postgres:
   enabled: true
@@ -69,6 +73,9 @@ keycloak:
   image: quay.io/keycloak/keycloak:26.8
   adminUser: admin
   adminPassword: admin
+  # A Secret with the key "password" that wins over adminPassword (step 12 v9, GKE: a SealedSecret). Read on the
+  # first start of an empty database only, like every bootstrap admin.
+  adminExistingSecret: ""
   # ConfigMap with the realm files, made from the backend's deploy/compose/keycloak/realms by scripts/local-cluster.sh
   realmsConfigMap: keycloak-realms
   # Local cluster only: path on the node of the login theme jar (../peer-2-peer-car-sharing-frontend/keycloak-theme/

@@ -42,7 +42,15 @@ spec:
             - name: KC_BOOTSTRAP_ADMIN_USERNAME
               value: {{ .Values.keycloak.adminUser | quote }}
             - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              {{- with .Values.keycloak.adminExistingSecret }}
+              # A public cluster (step 12 v9): the password is in a Secret (a SealedSecret in Git), not in the values
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: password
+              {{- else }}
               value: {{ .Values.keycloak.adminPassword | quote }}
+              {{- end }}
             - name: KC_DB
               value: postgres
             - name: KC_DB_URL
