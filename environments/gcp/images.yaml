@@ -1,0 +1,15 @@
+# The image tag of each deployable on the GKE cluster (step 12 v9). The same images as environments/local/images.yaml;
+# CI writes only that file for now, so a release reaches this cluster when its tag is copied here (or when CI also
+# bumps this file, a later step). Roll back by putting back an earlier tag.
+global:
+  imageTags:
+    gateway: 1.1.0-e8c9dca
+    trips: 1.1.0-e8c9dca
+    media: 1.1.0-e8c9dca
+    notifications: 1.1.0-e8c9dca
+    community: 1.1.1-59628e6
+    support: 1.1.0-e8c9dca
+    catalog: 1.1.0-e8c9dca
+    accounts: 1.1.0-e8c9dca
+    staff: 1.0.0-0d85260
+    frontend: 1.1.0-31c4738

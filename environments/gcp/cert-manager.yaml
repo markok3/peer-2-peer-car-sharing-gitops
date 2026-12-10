@@ -1,0 +1,16 @@
+# cert-manager on GKE (step 12 v9): keeps a Let's Encrypt certificate for every Ingress with the annotation
+# cert-manager.io/cluster-issuer (the ClusterIssuer in environments/gcp/cluster-issuers), renewed before it expires.
+crds:
+  enabled: true
+  keep: true
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 192Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 96Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 192Mi }

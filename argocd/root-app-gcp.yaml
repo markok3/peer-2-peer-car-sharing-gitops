@@ -1,0 +1,26 @@
+# The root Application of the GKE cluster (step 12 v9): the same app of apps (argocd/apps) as argocd/root-app.yaml,
+# with values-gcp.yaml on top (environments/gcp, the add-ons, more pods). Applied once by hand after Argo CD is
+# installed on that cluster (backend docs/architecture/migration-step-12-kubernetes-v9-gke-on-google-cloud.md).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: carsharing-apps
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:markok3/peer-2-peer-car-sharing-gitops.git
+    targetRevision: main
+    path: argocd/apps
+    helm:
+      releaseName: carsharing-apps
+      valueFiles:
+        - values.yaml
+        - values-gcp.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

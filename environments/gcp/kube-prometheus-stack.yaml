@@ -1,0 +1,139 @@
+# kube-prometheus-stack on the GKE cluster (step 12 v9): the local file (environments/local/kube-prometheus-stack.yaml)
+# with Grafana kept off the internet (kubectl port-forward, README "GKE") and the node's disk metrics back.
+
+# No Alertmanager yet: nothing would receive its alerts: nothing would receive its alerts (and ~100 MB less)
+alertmanager:
+  enabled: false
+
+defaultRules:
+  rules:
+    alertmanager: false
+    etcd: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    windows: false
+
+# GKE runs the control plane itself: its scheduler, controller manager and etcd can't be scraped from the cluster.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+kubeEtcd:
+  enabled: false
+
+prometheusOperator:
+  # No admission webhooks (and their certificate jobs) on a one-person cluster
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+  resources:
+    requests: { cpu: 20m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }
+
+prometheus:
+  prometheusSpec:
+    # Every ServiceMonitor, PodMonitor and rule in the cluster, not only this release's (ours are in
+    # charts/carsharing-monitoring)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    retention: 3d
+    retentionSize: 1500MB
+    resources:
+      requests: { cpu: 100m, memory: 300Mi }
+      limits: { memory: 900Mi }
+    # A GKE persistent disk (standard-rwo)
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 2Gi
+
+grafana:
+  # The admin password is generated on the first install into this Secret (scripts/install-monitoring.sh), never in Git
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Not on the internet: kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
+  ingress:
+    enabled: false
+  grafana.ini:
+    server:
+      root_url: http://localhost:3000
+    analytics:
+      check_for_updates: false
+      reporting_enabled: false
+    users:
+      default_theme: dark
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 300Mi }
+  sidecar:
+    # Python: 96 Mi was OOM-killed at start
+    resources:
+      requests: { cpu: 10m, memory: 64Mi }
+      limits: { memory: 192Mi }
+    dashboards:
+      # ConfigMaps with the label grafana_dashboard: "1"; ours say their folder in the annotation grafana_folder
+      folderAnnotation: grafana_folder
+      provider:
+        foldersFromFilesStructure: true
+  # Traces and logs (step 12 v8): Tempo and Loki of otel-lgtm (charts/carsharing-platform, namespace carsharing) as
+  # data sources, so one Grafana shows metrics, traces and logs. A span links to its logs (by trace id), a log line to
+  # its trace (the trace_id the OpenTelemetry log appender stores with it). $$ keeps Grafana from reading ${...} as an
+  # environment variable.
+  additionalDataSources:
+    - name: Tempo
+      uid: tempo
+      type: tempo
+      access: proxy
+      url: http://otel-lgtm.carsharing.svc:3200
+      jsonData:
+        tracesToLogsV2:
+          datasourceUid: loki
+          filterByTraceID: true
+          spanStartTimeShift: "-5m"
+          spanEndTimeShift: "5m"
+          tags:
+            - key: service.name
+              value: service_name
+        lokiSearch:
+          datasourceUid: loki
+        nodeGraph:
+          enabled: true
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://otel-lgtm.carsharing.svc:3100
+      jsonData:
+        maxLines: 1000
+        derivedFields:
+          - name: Trace
+            matcherType: label
+            matcherRegex: trace_id
+            datasourceUid: tempo
+            url: "$${__value.raw}"
+            urlDisplayLabel: Open the trace

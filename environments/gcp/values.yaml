@@ -1,0 +1,63 @@
+# The GKE cluster on Google Cloud (step 12 v9, backend docs/architecture/migration-step-12-kubernetes-v9-gke-on-google-cloud.md):
+# the same charts as environments/local, passed to every chart by argocd/apps/values-gcp.yaml. Project p2p-carsharing-1213,
+# zonal cluster "carsharing" in europe-west1-b. No domain yet: the hosts are nip.io names of the reserved static IP
+# 35.241.232.189 (Traefik's LoadBalancer), with Let's Encrypt certificates from cert-manager.
+global:
+  configMapName: carsharing-config
+  secretName: carsharing-secrets
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+  # The same private images as locally (ghcr.io/markok3/carsharing-<name>); the login is the SealedSecret ghcr-pull
+  # (environments/gcp/sealed-secrets)
+  imagePullSecrets:
+    - name: ghcr-pull
+  appPublicUrl: https://carsharing.35-241-232-189.nip.io
+  staffPublicUrl: https://staff.35-241-232-189.nip.io
+  # Images: the public variants straight from Cloud Storage (the bucket's managed folder public/ is readable by
+  # everyone; uploads, masters and private variants only through presigned URLs)
+  s3PublicUrl: https://storage.googleapis.com
+  environment: gcp
+  # Every deployable's pods on different nodes where they can (carsharing-common, _scaling.tpl)
+  topologySpread: true
+  otel:
+    enabled: true
+    tracesUrl: http://otel-lgtm:4318/v1/traces
+    logsUrl: http://otel-lgtm:4318/v1/logs
+
+# --- carsharing-platform -------------------------------------------------------------------------------------------
+# Postgres, Kafka, Keycloak and Redis stay in the cluster for now (one pod each, on GKE persistent disks).
+config:
+  DB_HOST: postgres
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080/auth
+  MAIL_HOST: smtp4dev
+  MAIL_PORT: "25"
+  REDIS_HOST: redis
+  # Media on Cloud Storage through its S3-compatible XML API, with the HMAC key of the service account carsharing-media
+  # (SealedSecret media-local). Path-style, like S3Mock.
+  MEDIA_S3_ENDPOINT: https://storage.googleapis.com
+  MEDIA_S3_REGION: auto
+  MEDIA_S3_PATH_STYLE: "true"
+  MEDIA_BUCKET: p2p-carsharing-1213-media
+
+ingress:
+  enabled: true
+  frontend: true
+  className: traefik
+  host: carsharing.35-241-232-189.nip.io
+  tls: true                     # the platform's Ingress: carsharing-tls, the staff console's: staff-tls
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+
+keycloak:
+  # Keycloak with the login theme built in (keycloak/Dockerfile here, pushed to Artifact Registry): no jar on a node
+  image: europe-west1-docker.pkg.dev/p2p-carsharing-1213/carsharing/carsharing-keycloak:26.8-theme1
+  themeJarHostPath: ""
+  # The admin console is on the internet (/auth/admin): its password is a SealedSecret, not "admin"
+  adminExistingSecret: keycloak-admin
+
+# The bucket is in Cloud Storage; MEDIA_PUBLIC_BASE_URL is <s3PublicUrl>/<s3mock.bucket>
+s3mock:
+  enabled: false
+  bucket: p2p-carsharing-1213-media
+

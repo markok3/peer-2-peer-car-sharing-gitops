@@ -1,0 +1,43 @@
+# Argo CD on the GKE cluster (step 12 v9): the local values (environments/local/argocd.yaml) without an Ingress. Not on
+# the internet: kubectl -n argocd port-forward svc/argocd-server 8080:80, then http://localhost:8080. The repository
+# credentials (the read-only deploy key) are a Secret created by hand, never in Git (README, "GKE").
+global:
+  domain: localhost
+
+configs:
+  cm:
+    url: http://localhost:8080
+    # Look for new commits every 3 minutes (no webhook from GitHub yet)
+    timeout.reconciliation: 180s
+  params:
+    # Reached only through port-forward; without this the server redirects to HTTPS
+    server.insecure: true
+
+server:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+controller:
+  resources:
+    # 512 Mi was OOM-killed (5 times by 2026-12-10) while syncing kube-prometheus-stack, whose CRDs are large
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+repoServer:
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+redis:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 96Mi }
+
+# Not needed for one person and one cluster (and ~250 MB less): SSO through Dex, notifications, ApplicationSets
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 0

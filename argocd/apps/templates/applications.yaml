@@ -78,3 +78,44 @@ spec:
     namespace: {{ $.Values.monitoring.namespace }}
   {{- include "carsharing-apps.syncPolicy" (dict "Values" $.Values "serverSideApply" true) | nindent 2 }}
 {{- end }}
+
+{{- /* Cluster add-ons of an environment (step 12 v9, GKE): an upstream chart with our values file from this repository
+($values), or a folder of plain manifests here (path). Each one can sync by itself (autoSync), whatever the carsharing
+releases do. */}}
+{{- range .Values.extraApplications }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    app.kubernetes.io/part-of: carsharing
+spec:
+  project: {{ $.Values.project }}
+  {{- if .chart }}
+  sources:
+    - repoURL: {{ .repoURL }}
+      chart: {{ .chart }}
+      targetRevision: {{ .version }}
+      helm:
+        releaseName: {{ .releaseName | default .name }}
+        {{- with .valueFile }}
+        valueFiles:
+          - $values/{{ . }}
+        {{- end }}
+    - repoURL: {{ $.Values.repoURL }}
+      targetRevision: {{ $.Values.targetRevision }}
+      ref: values
+  {{- else }}
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: {{ .path }}
+  {{- end }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .namespace }}
+  {{- $auto := ternary .autoSync $.Values.autoSync (hasKey . "autoSync") }}
+  {{- include "carsharing-apps.syncPolicy" (dict "Values" (dict "autoSync" $auto) "serverSideApply" .serverSideApply) | nindent 2 }}
+{{- end }}
