@@ -24,3 +24,9 @@ global:
   # Only when images come from somewhere else (a CDN in production); empty: the Ingress serves the bucket.
   s3PublicUrl: ""
   environment: local
+  # Traces and logs (step 12 v8): every deployable sends them over OTLP to the collector in the platform chart
+  # (otel-lgtm); Tempo and Loki are data sources of the cluster's Grafana (http://grafana.localhost:8070, Explore).
+  otel:
+    enabled: true
+    tracesUrl: http://otel-lgtm:4318/v1/traces
+    logsUrl: http://otel-lgtm:4318/v1/logs

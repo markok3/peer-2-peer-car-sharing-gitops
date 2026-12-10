@@ -8,6 +8,10 @@ image:
 
 containerPort: 8082
 
+# Traces and logs over OTLP to the collector in global.otel (step 12 v8, as the course's otelEnabled); false keeps
+# them to this deployable's console
+otelEnabled: true
+
 # Local development values (the same as deploy/compose and the realm files); empty ones are left to the service's
 # defaults (fake providers). Production sets existingSecret instead and keeps these out of Helm.
 existingSecret: ""

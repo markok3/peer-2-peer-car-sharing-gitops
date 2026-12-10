@@ -10,6 +10,10 @@ image:
 
 containerPort: 8080
 
+# Traces and logs over OTLP to the collector in global.otel (step 12 v8, as the course's otelEnabled); false keeps
+# them to this deployable's console
+otelEnabled: true
+
 env:
   TRIPS_URL: http://trips:8081
   MEDIA_URL: http://media:8082

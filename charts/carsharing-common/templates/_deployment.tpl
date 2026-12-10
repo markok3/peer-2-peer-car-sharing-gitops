@@ -1,7 +1,7 @@
 {{/*
 A Spring Boot deployable. Its configuration comes from three places, later ones winning:
   1. the platform's shared ConfigMap and Secret (global.configMapName, global.secretName): where Postgres, Kafka,
-     Keycloak, S3 and the OTLP collector are;
+     Keycloak, S3 and the OTLP collector are (global.otel, step 12 v8; a deployable opts out with otelEnabled: false);
   2. the deployable's own Secret (.Values.secrets or .Values.existingSecret, _secret.tpl): database user, client
      secrets, provider keys (step 12), then the optional "<name>-local" Secret (your keys on a local cluster, v4);
   3. .Values.env: this deployable's own settings (port, database name, the other services' URLs);
@@ -67,6 +67,12 @@ spec:
             # busy service went over its limit and was OOM-killed.
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage={{ (.Values.jvm).maxRamPercentage | default 60 }}"
+            {{- if and (hasKey .Values "otelEnabled") (not .Values.otelEnabled) }}
+            # This deployable keeps its traces and logs to itself (otelEnabled: false, as in the course), whatever the
+            # environment's global.otel.enabled says in the shared ConfigMap (step 12 v8)
+            - name: OTLP_EXPORT_ENABLED
+              value: "false"
+            {{- end }}
             {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
               value: {{ $value | quote }}
