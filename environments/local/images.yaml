@@ -14,5 +14,5 @@ global:
     support: 1.1.0-6f9284d
     catalog: 1.2.0-6f9284d
     accounts: 1.1.0-6f9284d
-    staff: 1.0.0-0d85260
+    staff: 1.1.0-a8f679c
     frontend: 1.1.0-31c4738
