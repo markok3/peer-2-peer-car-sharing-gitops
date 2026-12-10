@@ -6,7 +6,9 @@ metadata:
   labels:
     {{- include "carsharing.labels" . | nindent 4 }}
 spec:
+  {{- if not (.Values.autoscaling).enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "carsharing.selectorLabels" . | nindent 6 }}
@@ -18,6 +20,7 @@ spec:
       # No <SERVICE>_PORT=tcp://... variables from Kubernetes.
       enableServiceLinks: false
       {{- include "carsharing.imagePullSecrets" . | nindent 6 }}
+      {{- include "carsharing.topologySpread" . | nindent 6 }}
       containers:
         - name: {{ .Values.name }}
           image: {{ include "carsharing.image" . | quote }}

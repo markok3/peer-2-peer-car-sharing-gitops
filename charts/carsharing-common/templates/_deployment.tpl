@@ -19,7 +19,9 @@ metadata:
   labels:
     {{- include "carsharing.labels" . | nindent 4 }}
 spec:
+  {{- if not (.Values.autoscaling).enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   # longer than the startup probe allows (10 minutes), so a slow first start is not reported as a failed rollout
   progressDeadlineSeconds: {{ .Values.progressDeadlineSeconds | default 900 }}
   {{- with .Values.strategy }}
@@ -37,6 +39,7 @@ spec:
       # No <SERVICE>_PORT=tcp://... variables from Kubernetes: REDIS_PORT, KAFKA_PORT and the like are settings here.
       enableServiceLinks: false
       {{- include "carsharing.imagePullSecrets" . | nindent 6 }}
+      {{- include "carsharing.topologySpread" . | nindent 6 }}
       containers:
         - name: {{ .Values.name }}
           image: {{ include "carsharing.image" . | quote }}

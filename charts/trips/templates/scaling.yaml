@@ -1,0 +1,4 @@
+{{- /* HPA and PodDisruptionBudget when the environment asks for more than one pod (carsharing-common, step 12 v9) */}}
+{{ include "carsharing.hpa" . }}
+---
+{{ include "carsharing.pdb" . }}
