@@ -5,4 +5,12 @@
 # Passed to every carsharing chart after values.yaml (argocd/apps imageValues, scripts/local-cluster.sh); a deployable
 # without an entry falls back to global.imageTag (an image imported into the node by hand).
 global:
-  imageTags: {}
+  imageTags:
+    gateway: 1.0.0-a026d84
+    trips: 1.0.0-a026d84
+    media: 1.0.0-a026d84
+    notifications: 1.0.0-a026d84
+    community: 1.0.0-a026d84
+    support: 1.0.0-a026d84
+    catalog: 1.0.0-a026d84
+    accounts: 1.0.0-a026d84
