@@ -67,6 +67,8 @@ kafka:
   clusterId: Y2Fyc2hhcmluZy1rYWZrYQ
   storage: 2Gi
   heap: "-Xms256m -Xmx256m"
+  # A folder of the volume for the logs (GKE: "logs", the disk's root has lost+found); empty: the volume's root
+  logDirSubPath: ""
 
 keycloak:
   enabled: true

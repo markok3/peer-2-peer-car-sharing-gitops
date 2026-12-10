@@ -58,8 +58,10 @@ spec:
               value: CONTROLLER
             - name: KAFKA_INTER_BROKER_LISTENER_NAME
               value: PLAINTEXT
+            # A cloud disk's ext4 has lost+found at its root, which Kafka refuses as a log directory: kafka.logDirSubPath
+            # puts the logs in a folder of the volume (step 12 v9, GKE). Empty locally, where the data already is at the root.
             - name: KAFKA_LOG_DIRS
-              value: /var/lib/kafka/data
+              value: /var/lib/kafka/data{{ with .Values.kafka.logDirSubPath }}/{{ . }}{{ end }}
             - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
               value: "false"
             - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
