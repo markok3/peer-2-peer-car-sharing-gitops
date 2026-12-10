@@ -15,4 +15,4 @@ global:
     catalog: 1.0.0-a026d84
     accounts: 1.0.0-a026d84
     staff: 1.0.0-0d85260
-    frontend: 1.0.0-fe3397a
+    frontend: 1.1.0-31c4738
